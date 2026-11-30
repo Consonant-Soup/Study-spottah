@@ -1,47 +1,66 @@
 'use client';
 
 import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { lookupInviteeForMeeting } from '@/app/schedule/actions';
 import styles from './ScheduleInvitesForm.module.css';
+
+export type MeetingInvitee = {
+  username: string;
+  name: string;
+};
 
 type ScheduleInvitesFormProps = {
   sessionDate: string;
   sessionTime: string;
-  usernames: string[];
-  onUsernamesChange: (usernames: string[]) => void;
+  invitees: MeetingInvitee[];
+  onInviteesChange: (invitees: MeetingInvitee[]) => void;
   onBack: () => void;
   onSend: () => void;
+  isPending: boolean;
+  error: string;
 };
 
 const ScheduleInvitesForm = ({
   sessionDate,
   sessionTime,
-  usernames,
-  onUsernamesChange,
+  invitees,
+  onInviteesChange,
   onBack,
   onSend,
+  isPending,
+  error,
 }: ScheduleInvitesFormProps) => {
   const [usernameInput, setUsernameInput] = useState('');
-  const [error, setError] = useState('');
+  const [addError, setAddError] = useState('');
+  const [isAdding, setIsAdding] = useState(false);
 
-  const handleAddUsername = () => {
-    // Normalize the display value before checking for duplicate usernames.
+  const handleAddInvitee = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     const username = usernameInput.trim().replace(/^@/, '');
     if (!username) {
-      setError('Enter a username to add.');
+      setAddError('Enter a username to add.');
       return;
     }
-    if (usernames.some((existing) => existing.toLowerCase() === username.toLowerCase())) {
-      setError('That username has already been added.');
+    if (invitees.some((invitee) => invitee.username.toLowerCase() === username.toLowerCase())) {
+      setAddError('That person is already on the invite list.');
       return;
     }
 
-    onUsernamesChange([...usernames, username]);
-    setUsernameInput('');
-    setError('');
-  };
+    setAddError('');
+    setIsAdding(true);
+    try {
+      const result = await lookupInviteeForMeeting(username);
+      if (result.error || !result.invitee) {
+        setAddError(result.error ?? 'That user could not be found.');
+        return;
+      }
 
-  const handleRemoveUsername = (username: string) => {
-    onUsernamesChange(usernames.filter((entry) => entry !== username));
+      onInviteesChange([...invitees, result.invitee]);
+      setUsernameInput('');
+    } finally {
+      setIsAdding(false);
+    }
   };
 
   return (
@@ -53,14 +72,8 @@ const ScheduleInvitesForm = ({
         </div>
         <p className={styles.helper}>{sessionDate} · {sessionTime}</p>
       </div>
-      <form
-        className={styles.usernameForm}
-        onSubmit={(event) => {
-          event.preventDefault();
-          handleAddUsername();
-        }}
-      >
-        <label htmlFor="username">Username</label>
+      <form className={styles.usernameForm} onSubmit={handleAddInvitee}>
+        <label htmlFor="username">Invitee username</label>
         <div className={styles.inputRow}>
           <input
             autoComplete="off"
@@ -69,20 +82,28 @@ const ScheduleInvitesForm = ({
             placeholder="Enter a username"
             value={usernameInput}
           />
-          <button className={styles.secondaryButton} type="submit">Add person</button>
+          <button
+            className={styles.secondaryButton}
+            disabled={isAdding || !usernameInput.trim()}
+            type="submit"
+          >
+            {isAdding ? 'Checking...' : 'Add person'}
+          </button>
         </div>
-        <p className={styles.helper}>This mockup does not check whether usernames exist.</p>
-        {error && <p className={styles.error} role="alert">{error}</p>}
+        <p className={styles.helper}>Only existing profiles can be added.</p>
+        {(addError || error) && <p className={styles.error} role="alert">{addError || error}</p>}
       </form>
-      {usernames.length > 0 && (
-        <ul className={styles.usernameList} aria-label="Added users">
-          {usernames.map((username) => (
-            <li key={username}>
-              <span>@{username}</span>
+      {invitees.length > 0 && (
+        <ul className={styles.usernameList} aria-label="Invited people">
+          {invitees.map((invitee) => (
+            <li key={invitee.username}>
+              <span>{invitee.name} <small>@{invitee.username}</small></span>
               <button
-                aria-label={`Remove @${username}`}
+                aria-label={`Remove @${invitee.username}`}
                 className={styles.removeButton}
-                onClick={() => handleRemoveUsername(username)}
+                onClick={() =>
+                  onInviteesChange(invitees.filter((entry) => entry.username !== invitee.username))
+                }
                 type="button"
               >
                 Remove
@@ -95,11 +116,11 @@ const ScheduleInvitesForm = ({
         <button className={styles.textButton} onClick={onBack} type="button">Back to date</button>
         <button
           className={styles.primaryButton}
-          disabled={usernames.length === 0}
+          disabled={invitees.length === 0 || isPending || isAdding}
           onClick={onSend}
           type="button"
         >
-          Send invitations
+          {isPending ? 'Scheduling...' : 'Send invitations'}
         </button>
       </div>
     </section>

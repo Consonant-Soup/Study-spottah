@@ -1,17 +1,32 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Col, Container, Row } from 'react-bootstrap';
+import type { Spot } from '@prisma/client';
 import SpotsSection from '@/components/spots/SpotsSection';
+import type { ScheduleMeeting } from '@/components/ScheduleInvitesPanel';
 import ScheduleInvitesPanel from '@/components/ScheduleInvitesPanel';
 import styles from './page.module.css';
 
-const SchedulePageContent = () => {
-  const router = useRouter();
+type SchedulePageContentProps = {
+  spots: Spot[];
+  meetings: ScheduleMeeting[];
+};
 
-  // Keep the spot name in the URL so the mock scheduling flow can be opened directly.
+const SchedulePageContent = ({ spots, meetings }: SchedulePageContentProps) => {
+  const router = useRouter();
+  const [spotError, setSpotError] = useState('');
+
   const handleSpotSelect = (spotName: string) => {
-    router.push(`/schedule/calendar?spot=${encodeURIComponent(spotName)}`);
+    const spot = spots.find((entry) => entry.name === spotName);
+    if (!spot) {
+      setSpotError('This spot is not in the database yet. Choose another spot.');
+      return;
+    }
+
+    setSpotError('');
+    router.push(`/schedule/calendar?spot=${spot.id}`);
   };
 
   return (
@@ -22,7 +37,7 @@ const SchedulePageContent = () => {
             <p className={styles.eyebrow}>Study groups</p>
             <h1 className={styles.heading}>Plan or join a study session</h1>
             <p className={styles.intro}>
-              Start a group at a spot you choose, or accept an invitation to join someone else.
+              Choose a study spot, schedule a time, and invite your group.
             </p>
           </Col>
         </Row>
@@ -31,19 +46,19 @@ const SchedulePageContent = () => {
             <section aria-labelledby="plan-session-title">
               <div className={styles.sectionHeading}>
                 <div>
-                  <p className={styles.eyebrow}>Start a group</p>
+                  <p className={styles.eyebrow}>Start a meeting</p>
                   <h2 id="plan-session-title">Choose a study spot</h2>
                 </div>
-                {/* <span className={styles.sectionNumber}>01</span> */}
               </div>
               <p className={styles.sectionIntro}>
-                Browse the map or switch to the list to pick a place and time.
+                Switch to list view to choose a spot, then select a date, time, and attendees.
               </p>
-              <SpotsSection onSpotSelect={handleSpotSelect} />
+              {spotError && <p className={styles.sectionIntro} role="alert">{spotError}</p>}
+              <SpotsSection spots={spots} onSpotSelect={handleSpotSelect} />
             </section>
           </Col>
           <Col lg={5}>
-            <ScheduleInvitesPanel />
+            <ScheduleInvitesPanel meetings={meetings} />
           </Col>
         </Row>
       </Container>

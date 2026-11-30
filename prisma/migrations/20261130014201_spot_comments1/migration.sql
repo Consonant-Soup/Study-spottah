@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Spot" ALTER COLUMN "coverage" DROP DEFAULT,
+ALTER COLUMN "status" SET DEFAULT 'PENDING';

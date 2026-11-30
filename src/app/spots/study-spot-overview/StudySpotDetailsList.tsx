@@ -124,6 +124,7 @@ export default function StudySpotDetailsList({ spots, compact }: StudySpotDetail
             {spot.imageUrl && (
               <div className={styles.sectionBlock}>
                 <h3 className={styles.sectionTitle}>Photo</h3>
+                {/* eslint-disable-next-line @next/next/no-img-element -- spot photos are arbitrary remote URLs; next/image would require per-domain config */}
                 <img
                   src={spot.imageUrl}
                   alt={spot.name}

@@ -30,7 +30,7 @@ const ScheduleCalendarPage = async ({ searchParams }: ScheduleCalendarPageProps)
   });
   if (!spot) notFound();
 
-  return <ScheduleCalender spotId={spot.id} spotName={spot.location} />;
+  return <ScheduleCalender spotId={spot.id} spotName={spot.location ?? ''} />;
 };
 
 export default ScheduleCalendarPage;

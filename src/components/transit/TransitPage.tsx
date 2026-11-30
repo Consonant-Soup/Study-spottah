@@ -59,9 +59,10 @@ export default function TransitPage() {
   const refresh = useCallback(() => setRefreshCount((count) => count + 1), []);
 
   useEffect(() => {
+    // Only TheBus stops have live arrivals. The arrivals UI and map markers are
+    // gated on `selected?.service === 'thebus'`, so leaving stale state untouched
+    // here avoids a synchronous setState (cascading render) inside the effect.
     if (selected?.service !== 'thebus' || !selected.stopId) {
-      setArrivals(null);
-      setLoadingArrivals(false);
       return;
     }
     const controller = new AbortController();

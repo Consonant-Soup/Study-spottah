@@ -1,49 +1,32 @@
+/**
+ * admin-pages.spec.ts
+ * Availability tests for admin-only pages.
+ * Logs in as the seeded admin (admin@foo.com) and confirms the dashboard
+ * — where /admin redirects — renders with its admin controls.
+ *
+ * Rewritten from the old template version that tested "Add Stuff"/"Admin"
+ * pages which no longer exist in Study Spottah.
+ */
 import { test, expect } from './auth-utils';
 
+const BASE = 'http://localhost:3000';
+const ADMIN_EMAIL = 'admin@foo.com';
+const ADMIN_PW = 'changeme';
+
 test.slow();
-test('test access to admin page', async ({ getUserPage }) => {
-  // Call the getUserPage fixture with admin signin info to get authenticated session for admin
-  const adminPage = await getUserPage('admin@foo.com', 'changeme');
 
-  // Navigate to the home page and wait for post-login indicator
-  await adminPage.goto('http://localhost:3000/');
-  await expect(
-    adminPage.getByRole('button', { name: 'admin@foo.com' })
-  ).toBeVisible({ timeout: 10000 });
+test('admin is redirected from /admin to the dashboard', async ({ getUserPage }) => {
+  const admin = await getUserPage(ADMIN_EMAIL, ADMIN_PW);
+  await admin.goto(`${BASE}/admin`);
+  // /admin performs a server-side redirect to /dashboard.
+  await expect(admin).toHaveURL(/\/dashboard$/);
+  await expect(admin.getByRole('heading', { name: /^Dashboard/ })).toBeVisible({ timeout: 10000 });
+});
 
-  // Check for navigation elements
-  await expect(
-    adminPage.getByRole('link', { name: 'Next.js Application Template' })
-  ).toBeVisible({ timeout: 5000 });
-  await expect(
-    adminPage.getByRole('link', { name: 'Add Stuff' })
-  ).toBeVisible({ timeout: 5000 });
-  await expect(
-    adminPage.getByRole('link', { name: 'List Stuff' })
-  ).toBeVisible({ timeout: 5000 });
-  await expect(
-    adminPage.getByRole('link', { name: 'Admin' })
-  ).toBeVisible({ timeout: 5000 });
-
-  // Test Add Stuff adminPage
-  await adminPage.getByRole('link', { name: 'Add Stuff' }).click();
-  await expect(
-    adminPage.getByRole('heading', { name: 'Add Stuff' })
-  ).toBeVisible({ timeout: 5000 });
-
-  // Test List Stuff adminPage
-  await adminPage.getByRole('link', { name: 'List Stuff' }).click();
-  await expect(
-    adminPage.getByRole('heading', { name: 'Stuff' })
-  ).toBeVisible({ timeout: 5000 });
-
-  // Test Admin adminPage
-  await adminPage.getByRole('link', { name: 'Admin' }).click();
-  await expect(
-    adminPage.getByRole('heading', { name: 'List Stuff Admin' })
-  ).toBeVisible({ timeout: 5000 });
-  await expect(
-    adminPage.getByRole('heading', { name: 'List Users Admin' })
-  ).toBeVisible({ timeout: 5000 });
-
+test('admin dashboard renders with its management sections', async ({ getUserPage }) => {
+  const admin = await getUserPage(ADMIN_EMAIL, ADMIN_PW);
+  await admin.goto(`${BASE}/dashboard`);
+  await expect(admin.getByRole('heading', { name: /^Dashboard/ })).toBeVisible({ timeout: 10000 });
+  await expect(admin.getByRole('heading', { name: 'Pending Spots' })).toBeVisible();
+  await expect(admin.getByRole('heading', { name: 'Approved Spots' })).toBeVisible();
 });

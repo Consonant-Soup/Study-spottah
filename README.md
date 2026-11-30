@@ -1,88 +1,52 @@
-# Study Spottah — Issue 1 + Transit Integration
+# Study Spottah — Dashboard Integration
 
-This project is built **on the supplied Study-spottah-issue-1 codebase**, not the standalone transit project's root layout. Existing sign-in, signup, session provider, navigation, protected pages, study scheduling, spot-related components, and database schema are retained. The original `/transit` placeholder was replaced with the full UH Mānoa transit mockup.
+Study Spottah is a UH Mānoa study-spot discovery, transit, and scheduling app built with Next.js, TypeScript, Prisma, PostgreSQL, NextAuth, Bootstrap, and Leaflet.
 
-## Navigation and login rules
+The main **[project home page](index.md)** includes an Overview, User Guide, Developer Guide, current-design previews, and Milestone 3 planning details. **Real screenshots from a running Issue 18 instance** must replace the labeled previews before the team submits the final home page. A [screenshot capture checklist](doc/CAPTURE_SCREENSHOTS.md) is included.
 
-| Navigation item | Signed out | Signed in | Destination |
-|---|---|---|---|
-| Home (house icon/logo) | Yes | Yes | `/` |
-| Schedule a study session | Hidden | Yes | `/schedule` |
-| Transit | Yes | Yes | `/transit` |
-| Create/report a new spot | Hidden | Yes | `/spots/new` |
-| Login | Yes | Replaced by profile | `/auth/signin` |
-| Profile and account dropdown | Hidden | Yes | `/profile` and sign-out/change-password |
+## Current feature routes
 
-Navigation is owned by `src/components/Navbar.tsx` and styled only through `Navbar.module.css`. The root layout (`src/app/layout.tsx`) still renders the existing `Providers`, `Navbar`, and `Footer`. The transit page has **no duplicate navigation or footer**.
+| Route | Access | Purpose |
+|---|---|---|
+| `/` | Public | Approved study-spot map, filters, discovery |
+| `/spots/[slug]` | Public to read | Approved spot detail, coordinates, campus comments |
+| `/transit` | Public | Interactive TheBus / Rainbow Shuttle stops and HEA arrivals |
+| `/auth/signin`, `/auth/signup` | Public | Account sign-in and registration |
+| `/spots/new` | Signed in | Report a spot; it remains PENDING until staff approval |
+| `/spots/submitted` | Signed in | Confirmation after successful report |
+| `/profile` | Signed in | Create / manage profile and account settings |
+| `/schedule` | Signed in with profile | Choose an approved study spot and manage meeting invitations |
+| `/schedule/calendar` | Signed in with profile | Date/time selection for a meeting |
+| `/dashboard` | ADMIN only | Pending-spot review and approval |
+| `/admin` | ADMIN via redirect | Backwards-compatible path to `/dashboard` |
 
-> Sign in is the original issue-1 credentials-based NextAuth login backed by Prisma/Postgres. It is not a fake login or a hardcoded authenticated state. Public Transit works as a route regardless of authentication, but to test sign-in and schedule a study session you must set up the issue-1 database and authentication secret.
+The shared `src/components/Navbar.tsx` shows **Dashboard** only to signed-in admins, inside the username dropdown immediately above **Sign out**. **Schedule a study session** always points to `/schedule` for signed-in users, including admins.
 
-## Folder structure
+## Admin review behavior
 
-```text
-src/
-  app/
-    page.tsx                         Existing Study Spottah homepage
-    layout.tsx                       Existing app shell and auth providers
-    auth/{signin,signup,signout}/    Existing login and signup flow
-    schedule/                        Existing login-protected scheduling
-    spots/new/                       Existing login-protected reporting placeholder
-    profile/                         Existing login-protected profile placeholder
-    transit/page.tsx                 New public transit route (in original folder)
-    api/transit/thebus/route.ts      Optional HEA/TheBus adapter (server)
-  components/
-    Navbar.tsx                       Existing navbar, minimal theme change
-    Navbar.module.css                New scoped nav styling
-    Footer.tsx                       Unchanged shared footer
-    transit/
-      TransitPage.tsx                 Transit UI and arrival board
-      TransitMap.tsx                  Clickable illustrative map
-      Transit.module.css             Scoped transit styles
-  lib/
-    auth.ts                          Existing issue-1 authentication
-    transit/{data,hea,schedule,types}.ts
-prisma/                             Existing issue-1 schema and migrations
-.env.example                         Placeholder-only environment file
-.env.local.example                   Transit-only environment example
-```
+`/dashboard` lists every Spot with `status = PENDING`, sorted by submission date. For each one, administrators can edit name, description, location, coverage, noise level, image URL, notes, every amenity/adjacency field, and the exact latitude/longitude coordinates. Both coordinates are required and range-checked on both the client and the server.
 
-## Run locally
+On clicking **Save changes & approve**, the server authenticates the administrator against the database, validates inputs, and atomically changes only the matching pending row to `APPROVED` with the edited fields. A stale, already-approved submission is rejected. `getApprovedSpots()` displays the new row on the home page and makes it available for scheduling. Existing legacy approval actions are also restricted to ADMIN and reject missing/invalid coordinates.
 
-1. Install Node.js and PostgreSQL. Extract this ZIP into a *new* folder to test first; don't overwrite your team repository until you've reviewed the diffs.
-2. Copy `.env.example` to `.env` and replace `YOUR_PASSWORD` with the actual password for a **local PostgreSQL** user. Ensure the `study_spottah` database exists, or point `DATABASE_URL` to your existing database.
-3. Generate a fresh auth secret with `npx auth secret` or `openssl rand -base64 32`, and put it in `AUTH_SECRET` in `.env`. Do **not** copy real secrets into GitHub.
-4. If you prefer, copy `.env.local.example` to `.env.local` for the transit flags (not required when defaults are used).
+No new migration is required: `Spot.status`, `Spot.lat`, and `Spot.lng` already exist in the uploaded Issue 18 Prisma schema. Keep existing migrations and data.
+
+## Local setup
+
+1. Install Node.js, npm, Git, and PostgreSQL. Create a local PostgreSQL database named `study_spottah` (or use an existing dedicated development database).
+2. Copy `.env.example` to `.env`. Supply a **real local** connection URL, a freshly generated `AUTH_SECRET`, and `AUTH_URL=http://localhost:3000`. Don't check the real `.env` into Git.
+3. With PostgreSQL running:
 
 ```powershell
 npm install
-npx prisma generate
 npx prisma migrate dev
 npm run seed
 npm run dev
 ```
 
-Visit `http://localhost:3000` for the original Study Spottah home, and `http://localhost:3000/transit` for the integrated route. After database seeding, the original issue-1 sample accounts are documented in `config/settings.development.json`; default seed password is `changeme` in the supplied template. For local-only use, do not use that password in production.
+4. Open `http://localhost:3000`. The original development seed contains a regular test user and an ADMIN test user. Never deploy the seed passwords as production accounts.
+5. Open `/spots/new` as a signed-in user to submit a test spot. Then sign in as an ADMIN and open `/dashboard` to approve it using verified coordinates. Test `/schedule` as ADMIN and confirm it opens scheduling, not the dashboard.
 
-### Verify navbar by session state
-
-- **Signed out:** Home, Transit, and Login should appear. Schedule a study session, Create/report a new spot, and Profile should not be visible in the navbar.
-- **Signed in:** Home, Schedule a study session, Transit, Create/report a new spot, and Profile should appear; Login should be replaced with profile/account controls.
-- `/schedule` and `/spots/new` are protected server-side using issue-1 auth helpers; hiding a link is not the only access control.
-
-## Transit: data limitations and future API
-
-The map is a **schematic**, not a street-accurate navigation map. TheBus ETAs are deliberately labeled sample data until connected to a verified HEA AppID. Rainbow Shuttle times are **published scheduled departures**, not live GPS tracking. Stop/route data and official source links are in `src/lib/transit/data.ts`.
-
-Only the server reads `THEBUS_API_KEY`; the browser uses `/api/transit/thebus?stop=983`. The feature is **off by default**:
-
-```dotenv
-NEXT_PUBLIC_TRANSIT_LIVE_ENABLED=false
-THEBUS_API_KEY=
-```
-
-To enable in future, obtain an official HEA AppID, configure `THEBUS_API_KEY` on the server, set `NEXT_PUBLIC_TRANSIT_LIVE_ENABLED=true`, and validate the provider's live response before relying on it. No Rainbow Shuttle live provider is configured.
-
-## Test code
+Check code quality:
 
 ```powershell
 npm run lint
@@ -90,15 +54,20 @@ npm run typecheck
 npm run build
 ```
 
-**Production on Vercel:** issue-1 login needs a real accessible Postgres database (localhost does not work from Vercel) and a server-side `AUTH_SECRET`. Add the transit flag as `false` for preview mode. Environment variables configured locally are not automatically copied to Vercel. The server-side HEA key should remain unset unless using the real API.
+These checks still need to be run **on a machine with installed npm dependencies**. The delivered ZIP was syntax- and structure-checked, but a live database/browser test was not available in the preparation environment.
 
-**Caution:** Deploying this integrated project to an existing Vercel production project will replace that project's codebase. Review with your team and select a separate preview project until ready.
+## Development and Vercel
 
-## Differences from your two ZIPs
+The Next.js route files live under `src/app`, reusable UI under `src/components`, and server/database helpers under `src/lib`. Changes to dashboard approval should be isolated to `src/app/dashboard/`, `src/components/PendingSpotReview.tsx`, and associated styles. Avoid modifying base shared UI components except when needed for navigation. The global page shell still owns the navbar.
 
-- Original issue-1 project is the **base**. No old code or auth system is swapped for a standalone site.
-- Replaces only the placeholder `src/app/transit/page.tsx` and adds transit-scoped files and a server-side future API endpoint.
-- Keeps one navbar and footer in the root layout; simplifies duplicate transit header/footer.
-- Keeps the original nav's five requested destinations, with conditional login/profile visibility; adds scoped color and sharp-corner styling.
-- Changes sign-in/signup landing destinations from template Stuff pages to `/`.
-- Adds `lucide-react` as a dependency and improves local `src/seed.ts` async execution.
+For production, configure Vercel environment variables with a hosted PostgreSQL connection (not `localhost`), a new `AUTH_SECRET`, and the necessary email/cron settings if reminders are enabled. TheBus integration requires server-side `THEBUS_API_KEY`; Rainbow Shuttle stops are shown independently from live bus timing. Use `npx prisma migrate deploy` on a deployed database as part of your release process.
+
+Meeting reminders: configure `RESEND_API_KEY`, verified `EMAIL_FROM`, and a strong private `CRON_SECRET`. An external scheduler can call the protected `/api/cron/meeting-reminders` endpoint with `Authorization: Bearer <CRON_SECRET>`. Do not expose these values in source control or client-side JavaScript.
+
+## Milestone 3
+
+Read [M3 proposed work and issue checklist](doc/M3_ISSUE_PLAN.md). The source did not contain a verified link to the exact M3 project board, so the current link opens the organization's **Projects directory**. Once the team creates/finds its M3 board, replace that link with the specific board URL and create at least one assigned *In Progress* issue and one assigned *Backlog* issue per team member. The included planning table is **not** a substitute for actual GitHub Project issues.
+
+## Safe integration into your team's existing repository
+
+The ZIP is a source snapshot, not a Git repository. Review its changes and copy the contents **into the existing working tree** while preserving `.git`, `.env`, and any uncommitted teammate changes. Prefer a fresh feature branch and a pull request. Do not delete your database or force-push Git history.

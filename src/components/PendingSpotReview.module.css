@@ -1,0 +1,30 @@
+.card { border: 2px solid #111; background: #fff; padding: 0; border-radius: 0; margin-bottom: 24px; }
+.cardHeader { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; background:#e9edfb; border-bottom:2px solid #111; padding:18px 22px; }
+.cardHeader h3 { font-weight:850; font-size:1.35rem; margin:4px 0; }
+.cardHeader p { margin:0; font-size:0.8rem; }
+.eyebrow { font-size:.72rem; letter-spacing:.1em; font-weight:800; }
+.status { background:#f3d46b; border:2px solid #111; padding:5px 9px; white-space:nowrap; font-weight:800; font-size:.8rem; }
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 18px; padding:22px 22px 0; }
+.grid label,.amenities label { display:flex; flex-direction:column; gap:6px; font-weight:750; font-size:.85rem; min-width:0; }
+.grid input,.grid textarea,.grid select,.amenities select { border:1px solid #333; border-radius:0; color:#000; background:#fff; padding:10px; width:100%; font-size:1rem; }
+.grid input:focus,.grid select:focus,.grid textarea:focus,.amenities select:focus { outline:3px solid #91a8eb; outline-offset:1px; }
+.full { grid-column:1 / -1; }
+.hint { grid-column:1/-1; font-size:.78rem; background:#ecf3ff; padding:10px; margin:0; }
+.sectionTitle { font-size:1rem; font-weight:850; margin:24px 22px 10px; }
+.amenities { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; padding:0 22px 22px; }
+.actions { border-top:2px solid #111; background:#f5f6f8; display:flex; align-items:center; justify-content:space-between; gap:18px; padding:15px 22px; }
+.actions span { font-size:.8rem; }
+.actions button { padding:12px 16px; background:#7d9946; border:2px solid #111; color:#000; font-weight:850; border-radius:0; }
+.actions button:disabled { opacity:.65; cursor:not-allowed; }
+.error { color:#8b1313; font-weight:750; margin:8px 22px; }
+.success { color:#276418; font-weight:750; margin:8px 22px; }
+@media(max-width:800px) { .amenities { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:540px) { .grid,.amenities { grid-template-columns:1fr; } .actions { flex-direction:column; align-items:stretch; } }
+.approvedStatus { background:#7d9946; }
+.buttonGroup { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.actions .actionButton { display:inline-flex; align-items:center; justify-content:center; padding:10px 14px; border:2px solid #111; color:#000; font-weight:850; text-decoration:none; background:#91a8eb; border-radius:0; cursor:pointer; }
+.actions .actionButton:disabled { opacity:.55; cursor:wait; }
+.actions .saveButton { background:#91a8eb; }
+.actions .approveButton { background:#7d9946; }
+.actions .deleteButton { background:#ffc4c4; }
+.actions .viewButton { background:#8eb3eb; }

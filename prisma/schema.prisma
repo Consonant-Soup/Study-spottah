@@ -18,10 +18,12 @@ enum Role {
 }
 
 model User {
-  id       Int    @id @default(autoincrement())
-  email    String @unique
-  password String
-  role     Role   @default(USER)
+  id               Int    @id @default(autoincrement())
+  email            String @unique
+  password         String
+  role             Role   @default(USER)
+  spotComments     SpotComment[] @relation("SpotCommentAuthor")
+  spotCommentVotes SpotCommentVote[]
 }
 
 enum Condition {
@@ -40,11 +42,11 @@ model Stuff {
 }
 
 enum Standing {
-  freshmen
+  freshman
   sophmore
   junior
   senior
-  graduate
+  masters
   phd
 }
 
@@ -52,11 +54,13 @@ model Profile {
   id          Int      @id @default(autoincrement())
   profilepic    String?
   uhemail       String @unique
-  uhstudentid   Int @unique
+  username      String?  @unique
   firstName     String
   lastName      String
   major         String
-  standing      Standing @default(freshmen)
+  standing      Standing @default(freshman)
+  convenedMeetings Meeting[] @relation("MeetingConvener")
+  meetingParticipations MeetingParticipant[]
 }
 
 enum YesNoUnknown {
@@ -71,30 +75,137 @@ enum NoiseLevel {
   LEVEL_3 @map("3")
   LEVEL_4 @map("4")
   LEVEL_5 @map("5")
-  LEVEL_6 @map("6")
-  LEVEL_7 @map("7")
 }
 
-enum Major {
-  Engineering
-  Bio
-  Math
+enum Coverage {
+  INDOOR
+  OUTDOOR
+  OUTDOOR_COVERED
+}
+
+enum SpotStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SpotCommentReaction {
+  LIKE
+  DISLIKE
 }
 
 model Spot {
-  id          Int          @id @default(autoincrement())
-  location    String
-  outdoors    YesNoUnknown @default(unknown)
-  ac          YesNoUnknown @default(unknown)
-  microwave   YesNoUnknown @default(unknown)
+  id        Int        @id @default(autoincrement())
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  status    SpotStatus @default(PENDING)
+  name        String
+  description String?
+  location    String?
+  lat         Float?
+  lng         Float?
+  coverage    Coverage
+
+  // Required amenities
   outlets     YesNoUnknown @default(unknown)
-  windows     YesNoUnknown @default(unknown)
-  groupstudy  YesNoUnknown @default(unknown)
-  tutors      YesNoUnknown @default(unknown)
-  printer     YesNoUnknown @default(unknown)
-  noiselvl    NoiseLevel
   foodAllowed YesNoUnknown @default(unknown)
-  majors      Major[]
-  seating     YesNoUnknown @default(unknown)
-  computers   YesNoUnknown @default(unknown)
+  microwave   YesNoUnknown @default(unknown)
+  groupstudy  YesNoUnknown @default(unknown)
+
+  // Optional amenities
+  ac                 YesNoUnknown @default(unknown)
+  printer            YesNoUnknown @default(unknown)
+  computers          YesNoUnknown @default(unknown)
+  whiteboard         YesNoUnknown @default(unknown)
+  projector          YesNoUnknown @default(unknown)
+  chalkboard         YesNoUnknown @default(unknown)
+  windows            YesNoUnknown @default(unknown)
+  tutors             YesNoUnknown @default(unknown)
+  freePaper          YesNoUnknown @default(unknown)
+  largeFormatPrinter YesNoUnknown @default(unknown)
+
+  // Adjacency
+  nearBathroom       YesNoUnknown @default(unknown)
+  nearWaterFountain  YesNoUnknown @default(unknown)
+  nearVendingMachine YesNoUnknown @default(unknown)
+  nearFoodStore      YesNoUnknown @default(unknown)
+  nearBusStop        YesNoUnknown @default(unknown)
+  nearShuttle        YesNoUnknown @default(unknown)
+
+  noiselvl NoiseLevel
+  imageUrl String?
+  comments String?
+
+  meetings Meeting[]
+  spotComments SpotComment[]
+}
+
+model SpotComment {
+  id           Int               @id @default(autoincrement())
+  spotId       Int
+  authorUserId Int?
+  userName     String
+  text         String?
+  likes        Int               @default(0)
+  dislikes     Int               @default(0)
+  isPinned     Boolean           @default(false)
+  summaryKey   String?           @unique
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+  spot         Spot              @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  author       User?             @relation("SpotCommentAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  votes        SpotCommentVote[]
+
+  @@index([spotId, isPinned, createdAt])
+}
+
+model SpotCommentVote {
+  commentId Int
+  userId    Int
+  reaction  SpotCommentReaction
+  createdAt DateTime            @default(now()) @db.Timestamptz(3)
+  comment   SpotComment         @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@index([userId])
+}
+
+enum MeetingStatus {
+  scheduled
+  cancelled
+}
+
+enum MeetingResponse {
+  pending
+  accepted
+  declined
+}
+
+model Meeting {
+  id                 Int                 @id @default(autoincrement())
+  spotId             Int
+  convenerProfileId  Int
+  startAt            DateTime            @db.Timestamptz(3)
+  endAt              DateTime            @db.Timestamptz(3)
+  timeZone           String
+  status             MeetingStatus       @default(scheduled)
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  spot               Spot                @relation(fields: [spotId], references: [id], onDelete: Restrict)
+  convener           Profile             @relation("MeetingConvener", fields: [convenerProfileId], references: [id], onDelete: Restrict)
+  participants       MeetingParticipant[]
+
+  @@index([startAt, status])
+  @@index([convenerProfileId])
+}
+
+model MeetingParticipant {
+  meetingId         Int
+  profileId         Int
+  response          MeetingResponse @default(pending)
+  reminderSentAt    DateTime?       @db.Timestamptz(3)
+  reminderClaimedAt DateTime?       @db.Timestamptz(3)
+  meeting           Meeting         @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  profile           Profile         @relation(fields: [profileId], references: [id], onDelete: Restrict)
+
+  @@id([meetingId, profileId])
+  @@index([profileId, response])
 }

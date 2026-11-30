@@ -1,6 +1,6 @@
 'use client';
 
-import { useSession } from 'next-auth/react';
+import { signOut, useSession } from 'next-auth/react';
 import { usePathname } from 'next/navigation';
 import { Container, Nav, Navbar, NavDropdown } from 'react-bootstrap';
 import styles from './Navbar.module.css';
@@ -8,8 +8,8 @@ import {
   BoxArrowRight,
   BusFrontFill,
   CalendarWeekFill,
+  ClipboardCheck,
   HouseFill,
-  Lock,
   PersonCircle,
   PlusCircleFill,
 } from 'react-bootstrap-icons';
@@ -21,6 +21,7 @@ const NavBar: React.FC = () => {
   const authenticated = status === 'authenticated' && Boolean(session?.user?.email);
 
   const currentUser = authenticated ? session?.user?.email : null;
+  const isAdmin = authenticated && session?.user?.role === 'ADMIN';
   return (
     <Navbar expand="lg" className={styles.studyNavbar} aria-label="Study Spottah main navigation">
       <Container>
@@ -58,14 +59,25 @@ const NavBar: React.FC = () => {
                   Profile
                 </Nav.Link>
                 <NavDropdown id="account-dropdown" title={currentUser}>
-                  <NavDropdown.Item href="/api/auth/signout">
+                  {isAdmin && (
+                    <NavDropdown.Item href="/dashboard" active={pathName === '/dashboard' || pathName === '/admin'}>
+                      <ClipboardCheck className="me-2" aria-hidden="true" />
+                      Dashboard
+                    </NavDropdown.Item>
+                  )}
+                  <NavDropdown.Item onClick={() => void signOut({ redirectTo: '/auth/signin' })}>
                     <BoxArrowRight className="me-2" aria-hidden="true" />
                     Sign out
                   </NavDropdown.Item>
+                  {/*
+                    Removed changed password from the navbar dropdown
+                    change password accessible through profile settings
+
                   <NavDropdown.Item href="/auth/change-password">
                     <Lock className="me-2" aria-hidden="true" />
                     Change password
                   </NavDropdown.Item>
+                  */}
                 </NavDropdown>
               </>
             ) : status === 'unauthenticated' ? (

@@ -1,0 +1,186 @@
+'use client';
+
+import { useState, useTransition, type FormEvent } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import type { Spot } from '@prisma/client';
+import {
+  approvePendingSpot,
+  deleteApprovedSpot,
+  editApprovedSpot,
+  rejectPendingSpot,
+  savePendingSpot,
+} from '@/app/dashboard/actions';
+import { toSlug } from '@/components/spots/spotHelpers';
+import styles from './PendingSpotReview.module.css';
+
+const AMENITIES = [
+  { key: 'outlets', label: 'Outlets' },
+  { key: 'foodAllowed', label: 'Food and drinks allowed' },
+  { key: 'microwave', label: 'Microwave' },
+  { key: 'groupstudy', label: 'Group study' },
+  { key: 'ac', label: 'Air conditioning' },
+  { key: 'printer', label: 'Printer' },
+  { key: 'computers', label: 'Computers' },
+  { key: 'whiteboard', label: 'Whiteboard' },
+  { key: 'projector', label: 'Projector' },
+  { key: 'chalkboard', label: 'Chalkboard' },
+  { key: 'windows', label: 'Windows' },
+  { key: 'tutors', label: 'Tutors / TAs' },
+  { key: 'freePaper', label: 'Free paper' },
+  { key: 'largeFormatPrinter', label: 'Large-format printer' },
+  { key: 'nearBathroom', label: 'Near restroom' },
+  { key: 'nearWaterFountain', label: 'Near water fountain' },
+  { key: 'nearVendingMachine', label: 'Near vending machine' },
+  { key: 'nearFoodStore', label: 'Near food store' },
+  { key: 'nearBusStop', label: 'Near TheBus stop' },
+  { key: 'nearShuttle', label: 'Near Rainbow Shuttle' },
+] as const;
+
+const NOISE_LEVELS = [
+  { value: 'LEVEL_1', label: '1 — Whisper quiet' },
+  { value: 'LEVEL_2', label: '2 — Quiet conversations' },
+  { value: 'LEVEL_3', label: '3 — Moderate talking' },
+  { value: 'LEVEL_4', label: '4 — Loud' },
+  { value: 'LEVEL_5', label: '5 — Very loud' },
+] as const;
+
+type Mode = 'pending' | 'approved';
+
+export default function PendingSpotReview({ spot, mode }: { spot: Spot; mode: Mode }) {
+  const router = useRouter();
+  const [busy, startTransition] = useTransition();
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const approved = mode === 'approved';
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const approve = !approved && submitter?.value === 'approve';
+    const data = new FormData(event.currentTarget);
+    setError('');
+    setMessage('');
+
+    startTransition(async () => {
+      try {
+        const result = approved
+          ? await editApprovedSpot(data)
+          : approve
+            ? await approvePendingSpot(data)
+            : await savePendingSpot(data);
+        if (!result.ok) {
+          setError(result.error ?? 'Could not save changes.');
+          return;
+        }
+        setMessage(approve ? 'Spot approved.' : 'Changes saved.');
+        router.refresh();
+      } catch {
+        setError('Could not save changes. Please try again.');
+      }
+    });
+  };
+
+  const handleStatus = (action: 'reject' | 'delete') => {
+    const question = action === 'reject'
+      ? `Reject "${spot.name}"? The submission will be retained as rejected.`
+      : `Permanently delete "${spot.name}"? This cannot be undone.`;
+    if (!window.confirm(question)) return;
+    setError('');
+    setMessage('');
+    startTransition(async () => {
+      try {
+        const result = action === 'reject'
+          ? await rejectPendingSpot(spot.id)
+          : await deleteApprovedSpot(spot.id);
+        if (!result.ok) {
+          setError(result.error ?? `Could not ${action} spot.`);
+          return;
+        }
+        setMessage(action === 'reject' ? 'Submission rejected.' : 'Spot deleted.');
+        router.refresh();
+      } catch {
+        setError(`Could not ${action} spot.`);
+      }
+    });
+  };
+
+  return (
+    <form className={styles.card} onSubmit={handleSubmit} aria-label={`${approved ? 'Edit' : 'Review'} ${spot.name}`}>
+      <div className={styles.cardHeader}>
+        <div>
+          <span className={styles.eyebrow}>{approved ? 'PUBLISHED' : 'PENDING REVIEW'} · #{spot.id}</span>
+          <h3>{spot.name}</h3>
+          <p>Submitted {new Date(spot.createdAt).toLocaleDateString('en-US')}</p>
+        </div>
+        <span className={`${styles.status} ${approved ? styles.approvedStatus : ''}`}>{approved ? 'APPROVED' : 'PENDING'}</span>
+      </div>
+      <input type="hidden" name="spotId" value={spot.id} />
+      <div className={styles.grid}>
+        <label className={styles.full}>Spot name *
+          <input name="name" required maxLength={160} defaultValue={spot.name} />
+        </label>
+        <label className={styles.full}>Description
+          <textarea name="description" rows={2} defaultValue={spot.description ?? ''} />
+        </label>
+        <label className={styles.full}>Location (building, floor, landmark)
+          <input name="location" defaultValue={spot.location ?? ''} />
+        </label>
+        <label>Latitude {approved ? '*' : '(required for approval)'}
+          <input name="lat" type="number" required={approved} step="any" min={-90} max={90} defaultValue={spot.lat ?? ''} placeholder="21.2984" />
+        </label>
+        <label>Longitude {approved ? '*' : '(required for approval)'}
+          <input name="lng" type="number" required={approved} step="any" min={-180} max={180} defaultValue={spot.lng ?? ''} placeholder="-157.8180" />
+        </label>
+        <p className={styles.hint}>Verify the exact coordinates of this study spot before publishing or moving its map pin.</p>
+        <label>Coverage *
+          <select name="coverage" defaultValue={spot.coverage} required>
+            <option value="INDOOR">Indoor</option>
+            <option value="OUTDOOR">Outdoor</option>
+            <option value="OUTDOOR_COVERED">Outdoor, covered</option>
+          </select>
+        </label>
+        <label>Noise level *
+          <select name="noiselvl" defaultValue={spot.noiselvl} required>
+            {NOISE_LEVELS.map((level) => <option key={level.value} value={level.value}>{level.label}</option>)}
+          </select>
+        </label>
+        <label className={styles.full}>Image URL
+          <input name="imageUrl" type="url" defaultValue={spot.imageUrl ?? ''} placeholder="https://..." />
+        </label>
+        <label className={styles.full}>Additional notes
+          <textarea name="comments" rows={2} defaultValue={spot.comments ?? ''} />
+        </label>
+      </div>
+      <h4 className={styles.sectionTitle}>Amenities and nearby resources</h4>
+      <div className={styles.amenities}>
+        {AMENITIES.map(({ key, label }) => (
+          <label key={key}>{label}
+            <select name={key} defaultValue={spot[key]}>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+              <option value="unknown">Unknown</option>
+            </select>
+          </label>
+        ))}
+      </div>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      {message && <p role="status" className={styles.success}>{message}</p>}
+      <div className={styles.actions}>
+        <span>{approved ? 'Edits keep this spot approved.' : 'You can save a pending draft without approving.'}</span>
+        <div className={styles.buttonGroup}>
+          {approved && <Link className={`${styles.actionButton} ${styles.viewButton}`} href={`/spots/${toSlug(spot.name)}`}>View</Link>}
+          <button className={`${styles.actionButton} ${styles.saveButton}`} type="submit" value="save" disabled={busy}>{busy ? 'Working…' : 'Save edits'}</button>
+          {approved ? (
+            <button className={`${styles.actionButton} ${styles.deleteButton}`} type="button" disabled={busy} onClick={() => handleStatus('delete')}>Delete</button>
+          ) : (
+            <>
+              <button className={`${styles.actionButton} ${styles.approveButton}`} type="submit" value="approve" disabled={busy}>Approve</button>
+              <button className={`${styles.actionButton} ${styles.deleteButton}`} type="button" disabled={busy} onClick={() => handleStatus('reject')}>Reject</button>
+            </>
+          )}
+        </div>
+      </div>
+    </form>
+  );
+}

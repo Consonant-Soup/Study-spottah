@@ -1,218 +1,167 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, BusFront, ChevronDown, Clock3, Compass, GraduationCap, Info, LocateFixed, MapPin, RefreshCw, Route, Search, X } from 'lucide-react';
-import TransitMap from './TransitMap';
-import { ALL_STOPS, ROUTE_DETAILS, SHUTTLE_STOPS, SOURCES, THEBUS_STOPS } from '@/lib/transit/data';
-import { getDemoBusArrivals, getHonoluluClock, getNextRainbowDepartures } from '@/lib/transit/schedule';
-import type { Arrival, Direction, HeaApiResponse, Service } from '@/lib/transit/types';
+import dynamic from 'next/dynamic';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowUpRight, BusFront, Clock3, ExternalLink, MapPin, RefreshCw, Search, ShieldCheck, TrainFront } from 'lucide-react';
+import type { ArrivalResult, GeoStop, StopResult } from '@/lib/transit/geo';
+import { RAINBOW_SHUTTLE_STOPS, RAINBOW_SOURCE } from '@/lib/transit/shuttle';
+import { SOURCES, THEBUS_STOPS } from '@/lib/transit/data';
 import styles from './Transit.module.css';
 
-const LIVE_ENABLED = process.env.NEXT_PUBLIC_TRANSIT_LIVE_ENABLED === 'true';
-const LIVE_STOP_IDS = ['983', '3674', '4550', '413', '297'];
+/** Leaflet depends on browser APIs and must not render during SSR. */
+const TransitMap = dynamic(() => import('./TransitMap'), {
+  ssr: false,
+  loading: () => <div className={styles.mapLoading}>Loading interactive campus map…</div>,
+});
 
-function ModePill({ live }: { live: boolean }) {
-  return <span className={`${styles.modePill} ${live ? styles.modeLive : ''}`}><span className={styles.modeDot} />{live ? 'HEA CONNECTED' : 'PREVIEW MODE'}</span>;
-}
+type Filter = 'all' | 'thebus' | 'rainbow';
 
-function RouteBadge({ value, shuttle = false }: { value: string; shuttle?: boolean }) {
-  return <span className={`${styles.routeBadge} ${shuttle ? styles.routeBadgeShuttle : ''}`}>{value}</span>;
-}
+/** Separating stop data from arrivals makes upstream failures easy to isolate. */
+export default function TransitPage() {
+  const [busStops, setBusStops] = useState<GeoStop[]>([]);
+  const [stopsStatus, setStopsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [service, setService] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [arrivals, setArrivals] = useState<ArrivalResult | null>(null);
+  const [loadingArrivals, setLoadingArrivals] = useState(false);
+  const [refreshCount, setRefreshCount] = useState(0);
 
-function ArrivalRow({ arrival }: { arrival: Arrival }) {
-  return <div className={styles.arrivalRow}>
-    <RouteBadge value={arrival.routeLabel} shuttle={arrival.service === 'rainbow'} />
-    <div className={styles.arrivalDetails}>
-      <strong>{arrival.headsign}</strong>
-      <small><MapPin size={12} /> {arrival.stopName}</small>
-    </div>
-    <div className={styles.arrivalTiming}>
-      <strong>{arrival.minutes === 0 ? 'Now' : `${arrival.minutes} min`}</strong>
-      <small>{arrival.timeLabel}</small>
-    </div>
-  </div>;
-}
-
-function NextArrivals({ now, selectedStopId, onRefresh }: { now: Date; selectedStopId: string; onRefresh: () => void }) {
-  const [direction, setDirection] = useState<Direction>('incoming');
-  const [liveArrivals, setLiveArrivals] = useState<Arrival[]>([]);
-  const [liveMode, setLiveMode] = useState<'demo' | 'live' | 'unavailable'>(LIVE_ENABLED ? 'unavailable' : 'demo');
-  const [loading, setLoading] = useState(LIVE_ENABLED);
-  const [refreshKey, setRefreshKey] = useState(0);
-
-  // Future Tier 2: the browser calls only our own Next.js API route, never HEA
-  // directly. That route keeps the AppID in the server environment.
   useEffect(() => {
-    if (!LIVE_ENABLED) return;
-    let cancelled = false;
+    const controller = new AbortController();
     const load = async () => {
-      setLoading(true);
       try {
-        const payloads = await Promise.all(LIVE_STOP_IDS.map(async (stop) => {
-          const response = await fetch(`/api/transit/thebus?stop=${stop}`, { cache: 'no-store' });
-          if (!response.ok) throw new Error('Provider unavailable');
-          return response.json() as Promise<HeaApiResponse>;
-        }));
-        if (cancelled) return;
-        if (payloads.every((item) => item.mode === 'live')) {
-          setLiveMode('live');
-          setLiveArrivals(payloads.flatMap((item) => item.arrivals).sort((a, b) => a.minutes - b.minutes));
-        } else {
-          setLiveMode('unavailable');
-          setLiveArrivals([]);
-        }
+        const response = await fetch('/api/transit/stops', { signal: controller.signal });
+        if (!response.ok) throw new Error('Stops service unavailable');
+        const json = await response.json() as StopResult;
+        if (!controller.signal.aborted) { setBusStops(json.stops); setStopsStatus('ready'); }
       } catch {
-        if (!cancelled) {
-          setLiveMode('unavailable');
-          setLiveArrivals([]);
-        }
+        if (!controller.signal.aborted) setStopsStatus('error');
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, []);
+
+  // If the GIS is offline, official HEA IDs remain selectable without fake map locations.
+  const fallbackBusStops: GeoStop[] = useMemo(() => busStops.length ? [] : THEBUS_STOPS.map((stop) => ({
+    id: stop.id, stopId: stop.stopId, name: stop.name, subtitle: stop.subtitle,
+    lat: Number.NaN, lon: Number.NaN, service: 'thebus' as const,
+    accuracy: 'official-stop' as const, routes: stop.routes,
+  })), [busStops.length]);
+  const allStops = useMemo(() => [...busStops, ...fallbackBusStops, ...RAINBOW_SHUTTLE_STOPS], [busStops, fallbackBusStops]);
+  const selected = allStops.find((stop) => stop.id === selectedId) ?? null;
+  const visibleStops = allStops.filter((stop) => (service === 'all' || stop.service === service) &&
+    `${stop.name} ${stop.stopId ?? ''} ${stop.subtitle ?? ''}`.toLowerCase().includes(query.toLowerCase().trim()));
+  // Display only coordinates supplied by GIS, plus marked approximate UH landmarks.
+  const mapStops = [...busStops, ...RAINBOW_SHUTTLE_STOPS].filter((stop) => service === 'all' || service === stop.service);
+
+  const refresh = useCallback(() => setRefreshCount((count) => count + 1), []);
+
+  useEffect(() => {
+    if (selected?.service !== 'thebus' || !selected.stopId) {
+      setArrivals(null);
+      setLoadingArrivals(false);
+      return;
+    }
+    const controller = new AbortController();
+    const stopId = selected.stopId;
+    const load = async () => {
+      setLoadingArrivals(true);
+      try {
+        const response = await fetch(`/api/transit/thebus?stop=${encodeURIComponent(stopId)}`, { cache: 'no-store', signal: controller.signal });
+        const result = await response.json() as ArrivalResult;
+        if (!controller.signal.aborted) setArrivals(result);
+      } catch {
+        if (!controller.signal.aborted) setArrivals({ mode: 'error', stop: stopId, arrivals: [], message: 'Could not reach the arrivals service.' });
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoadingArrivals(false);
       }
     };
     void load();
     const interval = setInterval(() => { void load(); }, 60000);
-    return () => { cancelled = true; clearInterval(interval); };
-  }, [refreshKey]);
+    return () => { controller.abort(); clearInterval(interval); };
+  }, [selected?.stopId, selected?.service, refreshCount]);
 
-  const selectedTheBus = THEBUS_STOPS.find((item) => item.id === selectedStopId);
-  const arrivals = liveMode === 'demo' ? getDemoBusArrivals(THEBUS_STOPS, now) : liveArrivals;
-  const displayed = arrivals
-    .filter((item) => item.direction === direction)
-    .filter((item) => !selectedTheBus || item.stopId === selectedStopId)
-    .slice(0, 4);
+  const chooseStop = (id: string) => setSelectedId(id);
+  const noGpsCount = arrivals?.arrivals.filter((item) => item.status === 'scheduled').length ?? 0;
 
-  return <section className={styles.board} aria-label="Next transit options">
-    <div className={styles.boardTop}>
-      <div><span className={styles.eyebrow}>UP NEXT</span><h2>Next arrivals</h2></div>
-      <button title="Refresh arrivals" className={styles.refreshBtn} onClick={() => { onRefresh(); setRefreshKey((n) => n + 1); }}><RefreshCw size={18} /></button>
-    </div>
-    <div className={styles.boardMode}><ModePill live={liveMode === 'live'} /> <span>{liveMode === 'demo' ? 'TheBus times below are fictional samples' : liveMode === 'unavailable' ? 'Live feed is unavailable' : 'Powered by TheBus HEA'}</span></div>
-    <div className={styles.directionTabs} role="tablist" aria-label="Travel direction">
-      <button className={direction === 'incoming' ? styles.tabActive : ''} onClick={() => setDirection('incoming')} role="tab" aria-selected={direction === 'incoming'}><ArrowDownLeft size={15} /> To campus</button>
-      <button className={direction === 'outgoing' ? styles.tabActive : ''} onClick={() => setDirection('outgoing')} role="tab" aria-selected={direction === 'outgoing'}><ArrowUpRight size={15} /> From campus</button>
-    </div>
-    <div className={styles.arrivalRows}>
-      {loading ? <div className={styles.emptyBoard}><RefreshCw size={21} /> Checking TheBus feed…</div>
-        : displayed.length ? displayed.map((arrival) => <ArrivalRow key={arrival.id} arrival={arrival} />)
-          : <div className={styles.emptyBoard}><BusFront size={22} /><strong>No times to show</strong><span>{liveMode === 'unavailable' ? 'Verify the HEA API key and provider availability.' : selectedTheBus ? 'Choose another stop to see sample rides.' : 'Check the official TheBus timetable.'}</span></div>}
-    </div>
-    <div className={styles.boardBottom}>
-      <Info size={14} /> {liveMode === 'demo' ? 'Preview only — not actual bus ETAs.' : liveMode === 'live' ? 'Estimates and scheduled arrivals can change.' : 'No live fallback is shown as verified.'}
-      <a href={SOURCES.theBusHea} target="_blank" rel="noreferrer">Check HEA <ArrowUpRight size={14} /></a>
-    </div>
-  </section>;
-}
-
-function ShuttleCard({ now, selectedStopId, onSelectStop }: { now: Date; selectedStopId: string; onSelectStop: (id: string) => void }) {
-  const selected = SHUTTLE_STOPS.find((item) => item.id === selectedStopId) ?? SHUTTLE_STOPS[0];
-  const next = getNextRainbowDepartures(selected, now, 3);
-  return <section className={styles.shuttleCard}>
-    <div className={styles.shuttleHeader}>
-      <span className={styles.shuttleIcon}><BusFront size={21} strokeWidth={2.2}/></span>
-      <div><span className={styles.eyebrow}>AROUND CAMPUS</span><h3>Rainbow Shuttle</h3></div>
-      <span className={styles.freeTag}>FREE WITH UH ID</span>
-    </div>
-    <div className={styles.shuttleControls}>
-      <label htmlFor="shuttle-stop">BOARDING AT</label>
-      <div className={styles.selectWrap}>
-        <select id="shuttle-stop" value={selected.id} onChange={(event) => onSelectStop(event.target.value)}>
-          {SHUTTLE_STOPS.map((stop) => <option key={stop.id} value={stop.id}>{stop.name}</option>)}
-        </select><ChevronDown size={16} />
+  return <main className={styles.page}>
+    <div className={styles.ribbon}><span>STUDY SPOTTAH / TRANSIT</span><span>UH MĀNOA · HONOLULU</span></div>
+    <div className={styles.content}>
+      <header className={styles.hero}>
+        <div className={styles.heroCopy}>
+          <span className={styles.eyebrow}><MapPin size={15}/> THE WAY TO CLASS, MADE EASY</span>
+          <h1>Catch your ride<span>.</span></h1>
+          <p>Real campus bus stops, upcoming TheBus arrivals, and the Rainbow Shuttle loop — all in one place. Less wandering, more studying.</p>
+          <div className={styles.heroActions}><a href="#campus-map">Explore the map <ArrowUpRight size={16}/></a><a href="#stop-list">Find a stop <Search size={16}/></a></div>
+        </div>
+        <div className={styles.heroGraphic}><div className={styles.heroTicket}><BusFront size={32}/><b>YOU GOT<br/>PLACES TO BE.</b><span>GO BOWS! ✦</span></div></div>
+      </header>
+      <div className={styles.quickFacts}>
+        <span><ShieldCheck size={19}/> <strong>Official TheBus stop coordinates</strong></span>
+        <span><Clock3 size={19}/> <strong>GPS ETA or scheduled — labeled</strong></span>
+        <span><TrainFront size={19}/> <strong>Rainbow Shuttle stops, no fake times</strong></span>
       </div>
-    </div>
-    <div className={styles.shuttleTimes}>
-      {next.length ? next.map((arrival) => <div className={styles.shuttleTime} key={arrival.id}>
-        <div><strong>{arrival.timeLabel}</strong><span>Published schedule</span></div>
-        <strong className={styles.shuttleMinutes}>{arrival.minutes === 0 ? 'NOW' : `${arrival.minutes} MIN`}</strong>
-      </div>) : <div className={styles.shuttleOff}><Clock3 size={19}/><div><strong>No more scheduled shuttles today</strong><span>Weekdays during fall & spring semesters only. No holidays.</span></div></div>}
-    </div>
-    <div className={styles.shuttleNote}><Clock3 size={14} /> 7:00 AM–5:00 PM · 30-minute loop · not live tracking</div>
-    <a className={styles.shuttleLink} href={SOURCES.rainbowSchedule} target="_blank" rel="noreferrer">Official schedule & route <ArrowUpRight size={16} /></a>
-  </section>;
-}
-
-function StopDirectory({ selectedStopId, onSelectStop, filter, setFilter }: {
-  selectedStopId: string;
-  onSelectStop: (id: string) => void;
-  filter: 'all' | Service;
-  setFilter: (filter: 'all' | Service) => void;
-}) {
-  const [search, setSearch] = useState('');
-  const [expanded, setExpanded] = useState(false);
-  const filtered = ALL_STOPS.filter((stop) => (filter === 'all' || filter === stop.service) && `${stop.name} ${stop.subtitle} ${stop.stopId ?? ''}`.toLowerCase().includes(search.toLowerCase()));
-  const shown = expanded || search ? filtered : filtered.slice(0, 8);
-
-  return <section className={styles.directory} id="stops">
-    <div className={styles.sectionHeading}>
-      <div><span className={styles.eyebrow}>KNOW YOUR STOP</span><h2>Find your boarding spot<span className={styles.titleStar}>.</span></h2><p>Tap a stop to highlight it on the map. Bus numbers are official; marker placement is schematic.</p></div>
-      <div className={styles.searchBox}><Search size={18}/><input aria-label="Search transit stops" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search stops or stop #" />{search && <button onClick={() => setSearch('')} aria-label="Clear search"><X size={16}/></button>}</div>
-    </div>
-    <div className={styles.filters} role="group" aria-label="Filter stop service">
-      {([['all','All stops'], ['thebus','TheBus'], ['rainbow','Rainbow Shuttle']] as const).map(([value, title]) => <button key={value} className={filter === value ? styles.filterActive : ''} onClick={() => { setFilter(value); setExpanded(false); }}>{title}{value === 'all' ? ` ${ALL_STOPS.length}` : value === 'thebus' ? ` ${THEBUS_STOPS.length}` : ` ${SHUTTLE_STOPS.length}`}</button>)}
-    </div>
-    <div className={styles.stopGrid}>
-      {shown.map((stop) => <button key={stop.id} onClick={() => onSelectStop(stop.id)} className={`${styles.stopCard} ${selectedStopId === stop.id ? styles.stopCardActive : ''}`}>
-        <span className={`${styles.stopCardSymbol} ${stop.service === 'rainbow' ? styles.stopSymbolShuttle : ''}`}><MapPin size={18}/></span>
-        <span className={styles.stopCardText}><strong>{stop.name}</strong><small>{stop.subtitle}</small><span className={styles.stopTags}>{stop.routes.map((route) => <em key={route}>{ROUTE_DETAILS[route].name}</em>)}{stop.side === 'nearby' && <em>Nearby</em>}</span></span>
-        <span className={styles.stopCardAside}>{stop.stopId && <small>#{stop.stopId}</small>}<ArrowUpRight size={17}/></span>
-      </button>)}
-    </div>
-    {!shown.length && <div className={styles.emptyDirectory}>No matching stops. Try another search.</div>}
-    {!expanded && !search && filtered.length > shown.length && <button className={styles.showMore} onClick={() => setExpanded(true)}>Show all {filtered.length} stops <ArrowRight size={16}/></button>}
-    {expanded && !search && <button className={styles.showMore} onClick={() => setExpanded(false)}>Show fewer stops ↑</button>}
-  </section>;
-}
-
-/**
- * Client-only route explorer. Shared navbar, login state and footer live in the
- * issue-1 root layout so this feature does not duplicate application chrome.
- */
-export default function TransitPage() {
-  const [now, setNow] = useState<Date>(new Date());
-  const [selectedStopId, setSelectedStopId] = useState('sh-hawaiian');
-  const [filter, setFilter] = useState<'all' | Service>('all');
-  const [dismissed, setDismissed] = useState(false);
-  const clock = useMemo(() => getHonoluluClock(now), [now]);
-
-  useEffect(() => {
-    const handle = window.setInterval(() => setNow(new Date()), 30000);
-    return () => window.clearInterval(handle);
-  }, []);
-
-  const selectStop = (id: string) => {
-    setSelectedStopId(id);
-    if (filter !== 'all' && ALL_STOPS.find((stop) => stop.id === id)?.service !== filter) setFilter('all');
-  };
-
-  return <div className={styles.page}>
-    <div className={styles.topline}><span>BUILT FOR THE BOWS</span><span>UH MĀNOA • HONOLULU, HI</span></div>
-    {/* Shared issue-1 Navbar from src/components/Navbar.tsx is rendered by the root layout. */}
-    <main className={styles.main}>
-      {/*
-      <section className={styles.hero}>
-        <div className={styles.heroText}><span className={styles.heroEyebrow}><span className={styles.heroPulse}/> CAMPUS COMMUTE, SORTED</span><h1>Get there.<br/><span>Get studying.</span></h1><p>The easiest way to find your next ride around UH Mānoa. Explore campus stops, compare options, and spend less time guessing at the curb.</p><div className={styles.heroCtas}><a href="#map" className={styles.primaryCta}>Explore the map <ArrowRight size={18}/></a><a href="#stops" className={styles.secondaryCta}>Find a stop <MapPin size={17}/></a></div></div>
-        <div className={styles.heroRight}><div className={styles.heroSticker}><span className={styles.stickerSun}>✳</span><strong>LESS<br/>WAITING.<br/>MORE<br/>LIVING.</strong><span className={styles.stickerCorner}>↗</span></div><div className={styles.heroScribble}>your next ride<br/>is calling! ↗</div></div>
+      <section className={styles.sectionTop} id="campus-map">
+        <div><span className={styles.micro}>01 / CAMPUS TRANSIT</span><h2>Your campus, your stops.</h2><p>Zoom, pan, and tap a red STOP sign to select a location. Blue tags are TheBus; green tags are UH Rainbow Shuttle.</p></div>
+        <span className={styles.dataBadge}>{stopsStatus === 'ready' ? 'GIS STOP DATA' : 'BUS MAP DATA PENDING'}</span>
       </section>
-      <div className={styles.infoStrip}>
-        <div><span className={styles.stripIcon}><Route size={20}/></span><strong>2 transit systems</strong><span>TheBus + Rainbow Shuttle</span></div>
-        <div><span className={styles.stripIcon}><MapPin size={20}/></span><strong>{ALL_STOPS.length} featured stops</strong><span>Campus + close-by connections</span></div>
-        <div><span className={styles.stripIcon}><Clock3 size={20}/></span><strong>{clock.label} HST</strong><span>Honolulu local time</span></div>
+      <div className={styles.transitGrid}>
+        <div className={styles.mapPanel}>
+          <div className={styles.mapTop}><strong><MapPin size={17}/> Interactive map</strong><small>OpenStreetMap + Honolulu GIS</small></div>
+          <div className={styles.mapFrame}>
+            <TransitMap stops={mapStops} selectedId={selectedId} onSelect={chooseStop} showShuttle={service !== 'thebus'} vehicleArrivals={selected?.service === 'thebus' ? arrivals?.arrivals ?? [] : []}/>
+          </div>
+          <div className={styles.mapLegend}><span><i className={styles.busChip}/> TheBus stop</span><span><i className={styles.shuttleChip}/> Rainbow stop</span><span><i className={styles.vehicleChip}/> GPS bus position (when provided)</span></div>
+          <p className={styles.mapWarning}>Bus stop pins use published OTS coordinates. Shuttle stop pins and the dashed connection are approximate campus landmarks, <strong>not the exact boarding signs or driven road route</strong>.</p>
+          {stopsStatus === 'error' && <p className={styles.warning}>Honolulu&apos;s bus-stop coordinate service is unavailable. Shuttle landmarks remain visible, and you can still select an official HEA bus-stop ID from the directory below to get arrivals.</p>}
+        </div>
+        <aside className={styles.aside}>
+          <div className={styles.arrivalPanel}>
+            <div className={styles.panelTop}><div><span className={styles.micro}>02 / AT YOUR STOP</span><h2>{selected?.service === 'thebus' ? 'Next TheBus arrivals' : selected?.service === 'rainbow' ? 'Rainbow Shuttle' : 'Pick a stop'}</h2></div><button className={styles.refresh} type="button" onClick={refresh} aria-label="Refresh arrivals" title="Refresh arrivals"><RefreshCw size={18}/></button></div>
+            {!selected && <div className={styles.emptyState}><div>🛑</div><strong>Choose a stop sign!</strong><span>Tap a map marker or select a stop below to get started.</span></div>}
+            {selected?.service === 'rainbow' && <div className={styles.rainbowInfo}>
+              <span className={styles.greenPill}>RAINBOW SHUTTLE</span>
+              <h3>{selected.name}</h3><p>{selected.subtitle}</p>
+              <p>The campus shuttle stops here. This version lists locations only — no unverified arrival times.</p>
+              <p className={styles.smallNotice}>Marker shows the nearby building, not an exact signed boarding point.</p>
+              <a href={RAINBOW_SOURCE} target="_blank" rel="noreferrer">UH shuttle route &amp; stop information <ExternalLink size={14}/></a>
+            </div>}
+            {selected?.service === 'thebus' && <div className={styles.arrivalsContent}>
+              <div className={styles.stopTitle}><strong>{selected.name}</strong><span>HEA stop #{selected.stopId}</span></div>
+              {loadingArrivals && <div className={styles.loading}>Checking TheBus HEA…</div>}
+              {!loadingArrivals && arrivals?.mode === 'not-configured' && <div className={styles.warning}>HEA AppID is not configured on the server. See the included setup instructions.</div>}
+              {!loadingArrivals && arrivals?.mode === 'error' && <div className={styles.warning}>{arrivals.message}</div>}
+              {!loadingArrivals && arrivals?.mode === 'live' && <>
+                <div className={styles.feedLabel}>THEBUS HEA · REQUESTED LIVE <small>Refreshes every 60 seconds</small></div>
+                {arrivals.arrivals.length === 0 ? <div className={styles.emptyArrivals}>No upcoming HEA arrivals reported for this stop right now.</div> : arrivals.arrivals.slice(0, 7).map((entry) => <div className={styles.arrival} key={entry.id}>
+                  <div className={styles.routeNumber}>{entry.route}</div>
+                  <div className={styles.trip}><strong>{entry.headsign}</strong><small>{entry.direction}</small><small className={entry.status === 'gps-estimate' ? styles.gpsStatus : styles.scheduleStatus}>{entry.status === 'gps-estimate' ? '● GPS estimate' : '◌ Scheduled (no GPS)'}</small></div>
+                  <div className={styles.eta}><strong>{entry.minutes === 0 ? 'Due' : `${entry.minutes}m`}</strong><small>{entry.stopTime}</small></div>
+                </div>)}
+                <p className={styles.providerNote}>{noGpsCount ? `${noGpsCount} scheduled trip(s) without GPS confirmation. ` : ''}GPS markers appear only when HEA supplies valid vehicle coordinates. Data can be delayed.</p>
+                <small className={styles.updated}>Updated {arrivals.updatedAt ? new Date(arrivals.updatedAt).toLocaleTimeString('en-US', { timeZone: 'Pacific/Honolulu', hour: 'numeric', minute: '2-digit' }) : 'recently'} HST</small>
+              </>}
+              <a className={styles.externalLink} href={SOURCES.theBusHea} target="_blank" rel="noreferrer">Check official HEA <ExternalLink size={14}/></a>
+            </div>}
+          </div>
+          <div className={styles.tipBox}><strong>STUDENT TIP ✦</strong><p>Need to get to campus or head back to town? Select a stop on the correct side of the street, then check its route destination and direction before boarding.</p></div>
+        </aside>
       </div>
-      */}
-      {!dismissed && <div className={styles.previewNotice}><Info size={18}/><div><strong>Quick heads-up:</strong> TheBus arrivals are sample data in this mockup. The Rainbow Shuttle times are calculated from UH’s published timetable, not GPS tracking. The map is schematic.</div><button onClick={() => setDismissed(true)} aria-label="Dismiss preview notice"><X size={18}/></button></div>}
-      <section className={styles.mainPanels} id="map" aria-label="Campus transit map and arrivals">
-        <div className={styles.mapColumn}><div className={styles.panelHead}><div><span className={styles.eyebrow}>THE CAMPUS CONNECTION</span><h2>Where to catch your ride<span className={styles.titleStar}>.</span></h2></div><span className={styles.panelHeadBadge}><LocateFixed size={14} /> CAMPUS VIEW</span></div><TransitMap stops={ALL_STOPS} selectedStopId={selectedStopId} onSelectStop={selectStop} visibleService={filter}/><p className={styles.mapCaveat}><Info size={13}/> Pin positions and route lines are approximate; check <a href={SOURCES.officialBusMap} target="_blank" rel="noreferrer">TheBus campus stop map</a> and the shuttle map before traveling.</p></div>
-        <div className={styles.sideColumn}><NextArrivals now={now} selectedStopId={selectedStopId} onRefresh={() => setNow(new Date())}/><ShuttleCard now={now} selectedStopId={selectedStopId} onSelectStop={selectStop}/></div>
+      <section className={styles.directory} id="stop-list">
+        <div className={styles.sectionTop}><div><span className={styles.micro}>03 / YOUR BOARDING SPOT</span><h2>Find your stop.</h2><p>Search by stop name or TheBus HEA number. Bus arrivals work even when the coordinate map is temporarily unavailable.</p></div><span className={styles.dataBadge}>{visibleStops.length} SHOWN</span></div>
+        <div className={styles.controls}><div className={styles.searchBox}><Search size={18}/><input aria-label="Search stops" placeholder="Search a stop, e.g. 983 or Frear" value={query} onChange={(event) => setQuery(event.target.value)}/></div>
+          <div className={styles.filters} role="group" aria-label="Transit filter">{([['all','All stops'],['thebus','TheBus'],['rainbow','Rainbow Shuttle']] as const).map(([value,label]) => <button key={value} type="button" onClick={() => setService(value)} className={service === value ? styles.activeFilter : ''} aria-pressed={service === value}>{label}</button>)}</div>
+        </div>
+        <div className={styles.stopGrid}>{visibleStops.map((stop) => <button key={stop.id} className={`${styles.stopRow} ${selectedId === stop.id ? styles.selectedStop : ''}`} type="button" onClick={() => { setSelectedId(stop.id); document.getElementById('campus-map')?.scrollIntoView({ behavior: 'smooth' }); }}>
+          <span className={`${styles.squareStop} ${stop.service === 'rainbow' ? styles.greenSquare : ''}`}>STOP</span>
+          <span className={styles.stopRowDetails}><strong>{stop.name}</strong><small>{stop.service === 'thebus' ? `TheBus HEA #${stop.stopId} · ${stop.routes?.join(' / ') || 'See arrival routes'}` : `Rainbow Shuttle · ${stop.subtitle}`}</small></span>
+          <ArrowUpRight size={18}/>
+        </button>)}</div>
+        {!visibleStops.length && <p className={styles.emptyDirectory}>No stops found for that search. {stopsStatus === 'error' ? 'The bus location feed is unavailable.' : 'Try another name or service.'}</p>}
       </section>
-      <StopDirectory selectedStopId={selectedStopId} onSelectStop={selectStop} filter={filter} setFilter={setFilter}/>
-      <section className={styles.tips} aria-label="Student commuter tips">
-        <div className={styles.tipsHead}><span className={styles.eyebrow}>THE STUDENT SHORTCUT</span><h2>Ride smarter, not harder.</h2></div>
-        <article><span className={styles.tipNumber}>01</span><GraduationCap size={27}/><h3>Got your OneCard?</h3><p>Eligible UH Mānoa students get TheBus rides through U-PASS. Your UH student ID is your ticket.</p><a href={SOURCES.theBusUH} target="_blank" rel="noreferrer">U-PASS details <ArrowUpRight size={15}/></a></article>
-        <article><span className={styles.tipNumber}>02</span><BusFront size={27}/><h3>Shuttle = zero fare.</h3><p>Rainbow Shuttle is free for UH affiliates with valid ID, on weekdays during fall and spring semesters.</p><a href={SOURCES.rainbowOverview} target="_blank" rel="noreferrer">Shuttle details <ArrowUpRight size={15}/></a></article>
-        <article><span className={styles.tipNumber}>03</span><Compass size={27}/><h3>Connect to Skyline.</h3><p>A Line and U Line connect Mānoa with Āhua Lagoon Drive Station, opening up more ways to commute.</p><a href={SOURCES.skyline} target="_blank" rel="noreferrer">Plan a connection <ArrowUpRight size={15}/></a></article>
-      </section>
-    </main>
-    {/* Shared issue-1 Footer is rendered once by the root layout. */}
-  </div>;
+      <footer className={styles.footerNote}><span>Made for the Mānoa grind. 🌈</span><div><a href={RAINBOW_SOURCE} target="_blank" rel="noreferrer">UH Rainbow Shuttle</a><a href={SOURCES.officialBusMap} target="_blank" rel="noreferrer">UH bus-stop guide</a><a href="https://services.arcgis.com/tNJpAOha4mODLkXz/ArcGIS/rest/services/Transportation/FeatureServer/1" target="_blank" rel="noreferrer">Honolulu OTS GIS</a></div></footer>
+    </div>
+  </main>;
 }

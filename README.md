@@ -1,4 +1,4 @@
-# Study Spottah — Issue 18 dashboard integration
+# Study Spottah — Dashboard Integration
 
 Study Spottah is a UH Mānoa study-spot discovery, transit, and scheduling app built with Next.js, TypeScript, Prisma, PostgreSQL, NextAuth, Bootstrap, and Leaflet.
 

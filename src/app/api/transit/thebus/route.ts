@@ -1,34 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { THEBUS_STOPS } from '@/lib/transit/data';
-import { fetchHeaArrivals } from '@/lib/transit/hea';
-import type { HeaApiResponse } from '@/lib/transit/types';
+import { CAMPUS_HEA_IDS } from '@/lib/transit/officialStops';
+import { fetchHeaArrivals } from '@/lib/transit/arrivals';
+import type { ArrivalResult } from '@/lib/transit/geo';
 
 export const dynamic = 'force-dynamic';
 
-// Example: GET /api/transit/thebus?stop=983
-// In mockup mode the endpoint is safe to call, but returns no fake live times.
+/**
+ * GET /api/transit/thebus?stop=983
+ * Validates the HEA stop number and proxies the request from the server.
+ * Never exposes the HEA AppID to client JavaScript or response messages.
+ */
 export async function GET(request: NextRequest) {
-  const stopId = request.nextUrl.searchParams.get('stop') ?? '983';
-  if (!THEBUS_STOPS.some((stop) => stop.stopId === stopId)) {
-    return NextResponse.json({ mode: 'error', stop: stopId, arrivals: [], message: 'Unknown stop' } satisfies HeaApiResponse, { status: 400 });
+  const stop = request.nextUrl.searchParams.get('stop') ?? '';
+  if (!CAMPUS_HEA_IDS.has(stop)) {
+    return NextResponse.json({ mode: 'error', stop, arrivals: [], message: 'Unknown UH-area stop ID' } satisfies ArrivalResult, { status: 400 });
   }
-
-  const apiKey = process.env.THEBUS_API_KEY;
-  if (!apiKey) {
-    return NextResponse.json({
-      mode: 'not-configured', stop: stopId, arrivals: [],
-      message: 'HEA AppID is not configured. The mockup uses clearly labeled samples instead.',
-    } satisfies HeaApiResponse);
+  const key = process.env.THEBUS_API_KEY;
+  if (!key) {
+    return NextResponse.json({ mode: 'not-configured', stop, arrivals: [], message: 'TheBus API key has not been set on the server.' } satisfies ArrivalResult, { headers: { 'Cache-Control': 'no-store' } });
   }
-
   try {
-    const arrivals = await fetchHeaArrivals(stopId, apiKey);
-    return NextResponse.json({ mode: 'live', stop: stopId, arrivals, updatedAt: new Date().toISOString() } satisfies HeaApiResponse,
-      { headers: { 'Cache-Control': 'public, max-age=20, stale-while-revalidate=30' } });
+    const arrivals = await fetchHeaArrivals(stop, key);
+    return NextResponse.json({ mode: 'live', stop, arrivals, updatedAt: new Date().toISOString() } satisfies ArrivalResult, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
-    // Keep upstream failures generic: no credentials or request URLs in responses.
-    return NextResponse.json({ mode: 'error', stop: stopId, arrivals: [],
-      message: 'TheBus arrival feed is unavailable right now. Please check official HEA.',
-    } satisfies HeaApiResponse, { status: 502 });
+    return NextResponse.json({ mode: 'error', stop, arrivals: [], message: 'TheBus data is temporarily unavailable. Check HEA for the latest information.' } satisfies ArrivalResult, { status: 502, headers: { 'Cache-Control': 'no-store' } });
   }
 }

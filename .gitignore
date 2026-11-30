@@ -66,3 +66,7 @@ tests/playwright-auth-sessions/
 # Commit non-secret examples, but never commit actual authentication or API keys.
 !.env.example
 !.env.local.example
+
+# The uploaded project also contained credentials in a plain file named env.
+/env
+env

@@ -38,6 +38,7 @@
   background: #fff;
   min-height: 160px;
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
   gap: 10px;
   box-shadow: 3px 3px 0 #e0e4e5;
@@ -77,12 +78,18 @@
 }
 
 .detailsLink {
+  display: inline-block;
   grid-column: 2;
   margin-top: 8px;
   font-size: 10px;
   font-weight: 900;
+  color: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.standaloneDetailsLink {
+  margin-left: 37px;
 }
 
 .rowButton:focus-visible {

@@ -53,6 +53,9 @@ function SpotCard({ spot, onSelect }: { spot: Spot; onSelect?: (spot: Spot) => v
         <button type="button" className={styles.rowButton} onClick={() => onSelect(spot)}>
           {inner}
         </button>
+        <Link href={`/spots/${toSlug(spot.name)}`} className={`${styles.detailsLink} ${styles.standaloneDetailsLink}`}>
+          View details
+        </Link>
       </li>
     );
   }
@@ -61,6 +64,7 @@ function SpotCard({ spot, onSelect }: { spot: Spot; onSelect?: (spot: Spot) => v
     <li className={styles.row}>
       <Link href={`/spots/${toSlug(spot.name)}`} className={styles.rowLink}>
         {inner}
+        <span className={styles.detailsLink}>View details</span>
       </Link>
     </li>
   );

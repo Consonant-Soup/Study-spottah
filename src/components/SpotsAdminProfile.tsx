@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Badge, Button, Card, Col, Container, Form, Image, ListGroup, Modal, Row } from 'react-bootstrap';
 import { Profile, Spot } from '@prisma/client';
 import { signOut } from 'next-auth/react';
@@ -24,6 +25,7 @@ const AdminProfileView: React.FC<AdminProfileViewProps> = ({
   totalProfiles = 0,
   spots = [],
 }) => {
+  const router = useRouter();
   const initialUsername = profile.username || profile.uhemail.split('@')[0];
   const [username, setUsername] = useState(initialUsername);
   const [editingUsername, setEditingUsername] = useState(false);
@@ -97,9 +99,10 @@ const AdminProfileView: React.FC<AdminProfileViewProps> = ({
     setDeletingId(spotId);
     try {
       await deleteSpot(spotId);
-      swal('Deleted', `"${spotLabel}" has been removed.`, 'success');
-    } catch {
-      swal('Error', 'Could not delete spot.', 'error');
+      await swal('Deleted', `"${spotLabel}" has been removed.`, 'success');
+      router.refresh();
+    } catch (error) {
+      swal('Error', error instanceof Error ? error.message : 'Could not delete spot.', 'error');
     } finally {
       setDeletingId(null);
     }
@@ -264,9 +267,9 @@ const AdminProfileView: React.FC<AdminProfileViewProps> = ({
                           disabled={deletingId === spot.id}
                           className="rounded-0"
                           onClick={() => handleDeleteSpot(spot.id, spotLabel)}
-                        >                   
+                        >
+                          {deletingId === spot.id ? 'Deleting...' : 'Delete'}
                         </Button>
-                        {deletingId === spot.id ? 'Deleting...' : 'Delete'}
 
                     </ListGroup.Item>
                     );

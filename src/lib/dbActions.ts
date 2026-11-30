@@ -1,11 +1,12 @@
 'use server';
 
-import { Condition, YesNoUnknown, NoiseLevel, Coverage, SpotStatus, Standing, Prisma } from '@prisma/client';
+import { Condition, YesNoUnknown, NoiseLevel, Coverage, SpotStatus, Standing, Prisma, Role } from '@prisma/client';
 import { Stuff } from '@prisma/client';
 import { hash } from 'bcrypt';
 import { redirect } from 'next/navigation';
 import { prisma } from './prisma';
 import { revalidatePath } from 'next/cache';
+import { auth } from './auth';
 
 /**
  * Adds a new stuff to the database.
@@ -95,10 +96,13 @@ export async function addSpots(spot: {
   imageUrl?: string;
   comments?: string;
 }) {
+  const session = await auth();
+  if (!session?.user?.email) throw new Error('Sign in to submit a study spot.');
   const mappedNoise = noiseLevelMap[spot.noiselvl] ?? NoiseLevel.LEVEL_1;
 
   await prisma.spot.create({
     data: {
+      status: SpotStatus.PENDING,
       name: spot.name,
       description: spot.description || null,
       location: spot.location || null,
@@ -130,7 +134,7 @@ export async function addSpots(spot: {
       comments: spot.comments || null,
     },
   });
-  redirect('/spots/study-spot-overview');
+  redirect('/spots/submitted');
 }
 
 export async function addProfiles(profile: {
@@ -273,33 +277,51 @@ export async function updatePassword(email: string, newPassword: string) {
   });
 }
 
+async function assertAdmin() {
+  const session = await auth();
+  const email = session?.user?.email;
+  if (!email) throw new Error('Authentication required');
+  const user = await prisma.user.findUnique({ where: { email }, select: { role: true } });
+  if (user?.role !== Role.ADMIN) throw new Error('Administrator permissions required');
+}
+
 export async function deleteSpot(id: number) {
-  await prisma.spot.delete({
-    where: { id },
-  });
+  await assertAdmin();
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Invalid spot ID');
+  const linkedSessions = await prisma.meeting.count({ where: { spotId: id } });
+  if (linkedSessions > 0) throw new Error('This spot has linked study sessions.');
+  await prisma.spot.delete({ where: { id } });
+  revalidatePath('/profile');
+  revalidatePath('/dashboard');
+  revalidatePath('/');
+  revalidatePath('/spots/study-spot-overview');
+  revalidatePath('/spots/[slug]', 'page');
+  revalidatePath('/schedule');
+}
+
+export async function approveSpot(id: number) {
+  await assertAdmin();
+  const spot = await prisma.spot.findUnique({ where: { id }, select: { lat: true, lng: true, status: true } });
+  if (!spot || spot.status !== SpotStatus.PENDING || spot.lat === null || spot.lng === null ||
+    !Number.isFinite(spot.lat) || !Number.isFinite(spot.lng) ||
+    Math.abs(spot.lat) > 90 || Math.abs(spot.lng) > 180) {
+    throw new Error('A pending spot needs valid latitude and longitude before approval');
+  }
+  await prisma.spot.updateMany({ where: { id, status: SpotStatus.PENDING }, data: { status: SpotStatus.APPROVED } });
+  revalidatePath('/dashboard');
   revalidatePath('/profile');
   revalidatePath('/spots');
 }
 
-export async function approveSpot(id: number) {
-  await prisma.spot.update({
-    where: { id },
-    data: { status: SpotStatus.APPROVED },
-  });
-  revalidatePath('/admin');
-  revalidatePath('/spots');
-}
-
 export async function rejectSpot(id: number) {
-  await prisma.spot.update({
-    where: { id },
-    data: { status: SpotStatus.REJECTED },
-  });
-  revalidatePath('/admin');
+  await assertAdmin();
+  await prisma.spot.updateMany({ where: { id, status: SpotStatus.PENDING }, data: { status: SpotStatus.REJECTED } });
+  revalidatePath('/dashboard');
   revalidatePath('/spots');
 }
 
 export async function getPendingSpots() {
+  await assertAdmin();
   return prisma.spot.findMany({
     where: { status: SpotStatus.PENDING },
     orderBy: { createdAt: 'desc' },

@@ -18,10 +18,12 @@ enum Role {
 }
 
 model User {
-  id       Int    @id @default(autoincrement())
-  email    String @unique
-  password String
-  role     Role   @default(USER)
+  id               Int    @id @default(autoincrement())
+  email            String @unique
+  password         String
+  role             Role   @default(USER)
+  spotComments     SpotComment[] @relation("SpotCommentAuthor")
+  spotCommentVotes SpotCommentVote[]
 }
 
 enum Condition {
@@ -87,6 +89,11 @@ enum SpotStatus {
   REJECTED
 }
 
+enum SpotCommentReaction {
+  LIKE
+  DISLIKE
+}
+
 model Spot {
   id        Int        @id @default(autoincrement())
   createdAt DateTime   @default(now()) @db.Timestamptz(3)
@@ -129,6 +136,37 @@ model Spot {
   comments String?
 
   meetings Meeting[]
+  spotComments SpotComment[]
+}
+
+model SpotComment {
+  id           Int               @id @default(autoincrement())
+  spotId       Int
+  authorUserId Int?
+  userName     String
+  text         String?
+  likes        Int               @default(0)
+  dislikes     Int               @default(0)
+  isPinned     Boolean           @default(false)
+  summaryKey   String?           @unique
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+  spot         Spot              @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  author       User?             @relation("SpotCommentAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  votes        SpotCommentVote[]
+
+  @@index([spotId, isPinned, createdAt])
+}
+
+model SpotCommentVote {
+  commentId Int
+  userId    Int
+  reaction  SpotCommentReaction
+  createdAt DateTime            @default(now()) @db.Timestamptz(3)
+  comment   SpotComment         @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@index([userId])
 }
 
 enum MeetingStatus {

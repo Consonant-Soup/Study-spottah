@@ -1,88 +1,73 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, useTransition, type FormEvent } from 'react';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import { ThumbsDown, ThumbsUp } from 'lucide-react';
+import type { SpotCommentView } from '@/lib/spot-comments';
+import { reactToSpotComment, submitSpotComment } from './actions';
 import styles from './SpotDiscussion.module.css';
 
-type Reaction = 'like' | 'dislike' | null;
-type CommentReaction = Exclude<Reaction, null>;
+type CommentReaction = 'like' | 'dislike';
 
-type SpotComment = {
-  id: number;
-  author: string;
-  timeLabel: string;
-  text: string;
-  likes: number;
-  dislikes: number;
-  reaction: Reaction;
-  isOwn: boolean;
+type SpotDiscussionProps = {
+  spotId: number;
+  initialComments: SpotCommentView[];
 };
 
-const initialComments: SpotComment[] = [
-  {
-    id: 1,
-    author: 'Nohea L.',
-    timeLabel: '2 hours ago',
-    text: 'Lots of outlets along the wall, and the printer is close. It gets busier around noon.',
-    likes: 3,
-    dislikes: 0,
-    reaction: null,
-    isOwn: false,
-  },
-];
+function sortComments(comments: SpotCommentView[]): SpotCommentView[] {
+  return [...comments].sort(
+    (first, second) =>
+      Number(second.isPinned) - Number(first.isPinned)
+      || Date.parse(second.createdAt) - Date.parse(first.createdAt)
+      || second.id - first.id,
+  );
+}
 
-export default function SpotDiscussion() {
+export default function SpotDiscussion({ spotId, initialComments }: SpotDiscussionProps) {
   const { data: session, status } = useSession();
   const [comments, setComments] = useState(initialComments);
   const [draft, setDraft] = useState('');
+  const [message, setMessage] = useState('');
+  const [pending, startTransition] = useTransition();
   const isAuthenticated = status === 'authenticated' && Boolean(session?.user?.email);
 
   function addComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = draft.trim();
 
-    if (!isAuthenticated || !text) return;
+    if (!isAuthenticated || !text || pending) return;
 
-    setComments((currentComments) => [
-      {
-        id: Math.max(0, ...currentComments.map((comment) => comment.id)) + 1,
-        author: session.user.name || 'You',
-        timeLabel: 'Just now',
-        text,
-        likes: 0,
-        dislikes: 0,
-        reaction: null,
-        isOwn: true,
-      },
-      ...currentComments,
-    ]);
-    setDraft('');
+    startTransition(async () => {
+      const result = await submitSpotComment(spotId, text);
+      if ('error' in result) {
+        setMessage(result.error);
+        return;
+      }
+
+      setComments((currentComments) => sortComments([...currentComments, result.data]));
+      setDraft('');
+      setMessage('');
+    });
   }
 
   function setReaction(commentId: number, reaction: CommentReaction) {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || pending) return;
 
-    setComments((currentComments) =>
-      currentComments.map((comment) => {
-        if (comment.id !== commentId || comment.isOwn) return comment;
+    startTransition(async () => {
+      const result = await reactToSpotComment(commentId, reaction);
+      if ('error' in result) {
+        setMessage(result.error);
+        return;
+      }
 
-        const nextReaction = comment.reaction === reaction ? null : reaction;
-        return {
-          ...comment,
-          likes:
-            comment.likes +
-            Number(nextReaction === 'like') -
-            Number(comment.reaction === 'like'),
-          dislikes:
-            comment.dislikes +
-            Number(nextReaction === 'dislike') -
-            Number(comment.reaction === 'dislike'),
-          reaction: nextReaction,
-        };
-      }),
-    );
+      setComments((currentComments) =>
+        currentComments.map((comment) =>
+          comment.id === commentId ? result.data : comment,
+        ),
+      );
+      setMessage('');
+    });
   }
 
   return (
@@ -107,8 +92,12 @@ export default function SpotDiscussion() {
           />
           <div className={styles.formFooter}>
             <span className={styles.note}>{draft.length}/500 characters</span>
-            <button className={styles.submit} type="submit" disabled={!draft.trim()}>
-              Post comment
+            <button
+              className={styles.submit}
+              type="submit"
+              disabled={!draft.trim() || pending}
+            >
+              {pending ? 'Saving...' : 'Post comment'}
             </button>
           </div>
         </form>
@@ -124,14 +113,20 @@ export default function SpotDiscussion() {
         </p>
       )}
 
+      {message && <p className={styles.actionMessage} role="status">{message}</p>}
+
       <div className={styles.comments}>
         {comments.map((comment) => (
-          <article className={styles.comment} key={comment.id}>
+          <article
+            className={`${styles.comment} ${comment.isPinned ? styles.pinnedComment : ''}`}
+            key={comment.id}
+          >
             <header className={styles.commentHeader}>
               <strong>{comment.author}</strong>
-              <time>{comment.timeLabel}</time>
+              {comment.isPinned && <span className={styles.pinnedLabel}>Pinned spot summary</span>}
+              <time dateTime={comment.createdAt}>{comment.timeLabel}</time>
             </header>
-            <p className={styles.commentText}>{comment.text}</p>
+            {comment.text && <p className={styles.commentText}>{comment.text}</p>}
             <div className={styles.reactions} aria-label={`Reactions to ${comment.author}'s comment`}>
               {comment.isOwn ? (
                 <span className={styles.ownComment}>Your comment</span>
@@ -142,7 +137,7 @@ export default function SpotDiscussion() {
                     type="button"
                     aria-label={`Like comment (${comment.likes})`}
                     aria-pressed={comment.reaction === 'like'}
-                    disabled={!isAuthenticated}
+                    disabled={!isAuthenticated || pending}
                     onClick={() => setReaction(comment.id, 'like')}
                   >
                     <ThumbsUp size={16} aria-hidden="true" />
@@ -153,7 +148,7 @@ export default function SpotDiscussion() {
                     type="button"
                     aria-label={`Dislike comment (${comment.dislikes})`}
                     aria-pressed={comment.reaction === 'dislike'}
-                    disabled={!isAuthenticated}
+                    disabled={!isAuthenticated || pending}
                     onClick={() => setReaction(comment.id, 'dislike')}
                   >
                     <ThumbsDown size={16} aria-hidden="true" />
@@ -165,7 +160,6 @@ export default function SpotDiscussion() {
           </article>
         ))}
       </div>
-      <p className={styles.mockupNote}>Mockup only: comments and reactions are not saved.</p>
     </section>
   );
 }

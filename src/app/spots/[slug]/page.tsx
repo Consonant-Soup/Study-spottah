@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { auth } from '@/lib/auth';
 import { getApprovedSpots } from '@/lib/dbActions';
+import { getSpotCommentViews } from '@/lib/spot-comments';
 import { toSlug } from '@/components/spots/spotHelpers';
 import StudySpotsMapWrapper from '@/components/spots/StudySpotsMapWrapper';
 import StudySpotDetailsList from '../study-spot-overview/StudySpotDetailsList';
@@ -13,12 +15,14 @@ type SpotPageProps = {
 
 export default async function SpotPage({ params }: SpotPageProps) {
   const { slug } = await params;
-  const spots = await getApprovedSpots();
+  const [session, spots] = await Promise.all([auth(), getApprovedSpots()]);
   const spot = spots.find((s) => toSlug(s.name) === slug);
 
   if (!spot) {
     notFound();
   }
+
+  const comments = await getSpotCommentViews(spot.id, session?.user?.email);
 
   return (
     <main className={styles.page}>
@@ -45,7 +49,7 @@ export default async function SpotPage({ params }: SpotPageProps) {
             />
           </section>
         )}
-        <SpotDiscussion />
+        <SpotDiscussion spotId={spot.id} initialComments={comments} />
       </div>
     </main>
   );

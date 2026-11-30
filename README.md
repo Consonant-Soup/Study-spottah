@@ -1,4 +1,4 @@
-# Study Spottah — Dashboard Integration
+# Study Spottah
 
 Study Spottah is a UH Mānoa study-spot discovery, transit, and scheduling app built with Next.js, TypeScript, Prisma, PostgreSQL, NextAuth, Bootstrap, and Leaflet.
 
@@ -64,10 +64,3 @@ For production, configure Vercel environment variables with a hosted PostgreSQL 
 
 Meeting reminders: configure `RESEND_API_KEY`, verified `EMAIL_FROM`, and a strong private `CRON_SECRET`. An external scheduler can call the protected `/api/cron/meeting-reminders` endpoint with `Authorization: Bearer <CRON_SECRET>`. Do not expose these values in source control or client-side JavaScript.
 
-## Milestone 3
-
-Read [M3 proposed work and issue checklist](doc/M3_ISSUE_PLAN.md). The source did not contain a verified link to the exact M3 project board, so the current link opens the organization's **Projects directory**. Once the team creates/finds its M3 board, replace that link with the specific board URL and create at least one assigned *In Progress* issue and one assigned *Backlog* issue per team member. The included planning table is **not** a substitute for actual GitHub Project issues.
-
-## Safe integration into your team's existing repository
-
-The ZIP is a source snapshot, not a Git repository. Review its changes and copy the contents **into the existing working tree** while preserving `.git`, `.env`, and any uncommitted teammate changes. Prefer a fresh feature branch and a pull request. Do not delete your database or force-push Git history.

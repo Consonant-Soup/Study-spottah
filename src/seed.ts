@@ -1,5 +1,5 @@
 import { prisma } from './lib/prisma';
-import { Role, Condition } from '@prisma/client';
+import { Role, Condition, Standing } from '@prisma/client';
 import { hash } from 'bcrypt';
 import * as config from '../config/settings.development.json';
 import { seedFirstFloorSpot } from './lib/seedFirstFloorSpot';
@@ -33,6 +33,33 @@ async function main() {
         quantity: data.quantity,
         owner: data.owner,
         condition,
+      },
+    });
+  }
+  // Seed profiles so protected pages (e.g. /profile, /schedule) render for
+  // seeded accounts instead of redirecting to the Add Profile form.
+  for (const profile of config.defaultProfile) {
+    const standing = (profile.standing as Standing) || Standing.freshman;
+    console.log(`  Creating profile: ${profile.uhemail}`);
+    await prisma.profile.upsert({
+      where: { uhemail: profile.uhemail },
+      update: {
+        profilepic: profile.profilepic,
+        uhemail: profile.uhemail,
+        username: profile.username,
+        firstName: profile.firstName,
+        lastName: profile.lastName,
+        major: profile.major,
+        standing,
+      },
+      create: {
+        profilepic: profile.profilepic,
+        uhemail: profile.uhemail,
+        username: profile.username,
+        firstName: profile.firstName,
+        lastName: profile.lastName,
+        major: profile.major,
+        standing,
       },
     });
   }

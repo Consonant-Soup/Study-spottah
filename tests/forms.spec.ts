@@ -49,7 +49,9 @@ test('add profile works with legal input', async ({ page }) => {
 
   await page.fill('input[name="firstName"]', 'Test');
   await page.fill('input[name="lastName"]', 'User');
-  await page.fill('input[name="uhemail"]', email); // prefilled, set explicitly to be safe
+  // uhemail is prefilled and rendered read-only, so don't fill it (fill() would
+  // hang waiting for the field to become editable). Confirm the value instead.
+  await expect(page.locator('input[name="uhemail"]')).toHaveValue(email);
   await page.fill('input[name="username"]', username);
   await page.fill('input[name="major"]', 'Computer Science');
   await page.selectOption('select[name="standing"]', 'senior');

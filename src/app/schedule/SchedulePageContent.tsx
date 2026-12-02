@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Col, Container, Row } from 'react-bootstrap';
 import type { Spot } from '@prisma/client';
 import SpotsSection from '@/components/spots/SpotsSection';
+import { toSlug } from '@/components/spots/spotHelpers';
 import type { ScheduleMeeting } from '@/components/ScheduleInvitesPanel';
 import ScheduleInvitesPanel from '@/components/ScheduleInvitesPanel';
 import styles from './page.module.css';
@@ -25,6 +26,22 @@ const SchedulePageContent = ({ spots, meetings }: SchedulePageContentProps) => {
       return;
     }
 
+    setSpotError('');
+    router.push(`/schedule/calendar?spot=${spot.id}`);
+  };
+
+  const handleMapSpotSelect = (event: MouseEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof Element)) return;
+
+    const link = event.target.closest<HTMLAnchorElement>(
+      '.leaflet-popup-content a[href^="/spots/"]',
+    );
+    if (!link) return;
+
+    const spot = spots.find((entry) => link.pathname === `/spots/${toSlug(entry.name)}`);
+    if (!spot) return;
+
+    event.preventDefault();
     setSpotError('');
     router.push(`/schedule/calendar?spot=${spot.id}`);
   };
@@ -51,10 +68,13 @@ const SchedulePageContent = ({ spots, meetings }: SchedulePageContentProps) => {
                 </div>
               </div>
               <p className={styles.sectionIntro}>
-                Switch to list view to choose a spot, then select a date, time, and attendees.
+                Open a map pin and click its spot link to schedule there, or switch to list view
+                to choose by name.
               </p>
               {spotError && <p className={styles.sectionIntro} role="alert">{spotError}</p>}
-              <SpotsSection spots={spots} onSpotSelect={handleSpotSelect} />
+              <div onClickCapture={handleMapSpotSelect}>
+                <SpotsSection spots={spots} onSpotSelect={handleSpotSelect} />
+              </div>
             </section>
           </Col>
           <Col lg={5}>

@@ -35,7 +35,12 @@
 }
 .studyNavbar :global(.nav-link:hover),
 .studyNavbar :global(.nav-link:focus-visible) { background: var(--ss-blue); border-color: #000; color: #000; }
-.studyNavbar :global(.nav-link.active) { background: var(--ss-green); border-color: #000; color: #000; }
+.studyNavbar :global(.nav-link.active) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: inset 0 -3px var(--ss-green);
+  color: #000;
+}
 .studyNavbar :global(.dropdown-menu) { border: 1.5px solid #000; border-radius: 0; background: white; }
 .studyNavbar :global(.dropdown-item) { color: #000; font-weight: 600; }
 .studyNavbar :global(.dropdown-item:focus), .studyNavbar :global(.dropdown-item:hover) { background: var(--ss-blue); color: #000; }

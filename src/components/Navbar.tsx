@@ -36,7 +36,7 @@ const NavBar: React.FC = () => {
               <>
                 <Nav.Link href="/schedule" active={pathName === '/schedule'}>
                   <CalendarWeekFill className="me-1" aria-hidden="true" />
-                  Schedule a study session
+                  Schedule
                 </Nav.Link>
               </>
             )}
@@ -47,7 +47,7 @@ const NavBar: React.FC = () => {
             {currentUser && (
               <Nav.Link href="/spots/new" active={pathName === '/spots/new'}>
                 <PlusCircleFill className="me-1" aria-hidden="true" />
-                Create/report a new spot
+                Report a Spot
               </Nav.Link>
             )}
           </Nav>

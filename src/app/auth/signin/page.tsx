@@ -2,6 +2,7 @@
 
 import { signIn } from 'next-auth/react'; // v5 compatible
 import { Button, Card, Col, Container, Form, Row } from 'react-bootstrap';
+import styles from './SignIn.module.css';
 
 /** The sign in page. */
 const SignIn = () => {
@@ -37,13 +38,14 @@ const SignIn = () => {
                     <Form.Label>Password</Form.Label>
                     <input name="password" type="password" className="form-control" />
                   </Form.Group>
-                  <Button type="submit" className="mt-3">
+                  <Button type="submit" className={`mt-3 ${styles.signinBtn}`}>
                     Sign In
                   </Button>
                 </Form>
               </Card.Body>
               <Card.Footer>
-                Don&apos;t have an account? <a href="/auth/signup">Sign up</a>
+                Don&apos;t have an account?{' '}
+                <a href="/auth/signup">Sign up</a>
               </Card.Footer>
             </Card>
           </Col>

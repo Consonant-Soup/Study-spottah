@@ -137,6 +137,18 @@ model Spot {
 
   meetings Meeting[]
   spotComments SpotComment[]
+  images       SpotImage[]
+}
+
+model SpotImage {
+  id        Int      @id @default(autoincrement())
+  spotId    Int
+  mimeType  String
+  data      Bytes
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  spot      Spot     @relation(fields: [spotId], references: [id], onDelete: Cascade)
+
+  @@index([spotId, id])
 }
 
 model SpotComment {

@@ -2,11 +2,13 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { getApprovedSpots } from '@/lib/dbActions';
+import { prisma } from '@/lib/prisma';
 import { getSpotCommentViews } from '@/lib/spot-comments';
 import { toSlug } from '@/components/spots/spotHelpers';
 import StudySpotsMapWrapper from '@/components/spots/StudySpotsMapWrapper';
 import StudySpotDetailsList from '../study-spot-overview/StudySpotDetailsList';
 import SpotDiscussion from './SpotDiscussion';
+import SpotImageGallery from './SpotImageGallery';
 import styles from './page.module.css';
 
 type SpotPageProps = {
@@ -22,7 +24,18 @@ export default async function SpotPage({ params }: SpotPageProps) {
     notFound();
   }
 
-  const comments = await getSpotCommentViews(spot.id, session?.user?.email);
+  const [comments, storedImages] = await Promise.all([
+    getSpotCommentViews(spot.id, session?.user?.email),
+    prisma.spotImage.findMany({
+      where: { spotId: spot.id },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    }),
+  ]);
+  const images = [
+    ...storedImages.map(({ id }) => ({ src: `/api/spots/${spot.id}/images/${id}` })),
+    ...(spot.imageUrl ? [{ src: spot.imageUrl }] : []),
+  ];
 
   return (
     <main className={styles.page}>
@@ -49,6 +62,7 @@ export default async function SpotPage({ params }: SpotPageProps) {
             />
           </section>
         )}
+        <SpotImageGallery spotName={spot.name} images={images} />
         <SpotDiscussion spotId={spot.id} initialComments={comments} />
       </div>
     </main>

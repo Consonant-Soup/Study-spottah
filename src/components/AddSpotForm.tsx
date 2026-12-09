@@ -146,8 +146,11 @@ const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
                   {formError && <Alert variant="warning" className="rounded-0">{formError}</Alert>}
 
                   <Form.Group className="mb-3">
-                    <Form.Label className="fw-semibold">Spot Name *</Form.Label>
+                    <Form.Label className="fw-semibold">
+                      Spot Name <span className={styles.required}>*</span>
+                    </Form.Label>
                     <input
+                      ref={nameRef}
                       type="text"
                       name="name"
                       placeholder="e.g., Hamilton Quiet Zone"
@@ -168,13 +171,19 @@ const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
                   </Form.Group>
 
                   <Form.Group className="mb-3">
-                    <Form.Label className="fw-semibold">Location</Form.Label>
+                    <Form.Label className="fw-semibold">
+                      Location <span className={styles.required}>*</span>
+                    </Form.Label>
                     <input
+                      ref={locationRef}
                       type="text"
                       name="location"
                       placeholder="e.g., Hamilton Library 3rd Floor"
-                      className="form-control rounded-0"
+                      className={`form-control rounded-0 ${errors.location ? styles.inputError : ''}`}
+                      aria-invalid={errors.location ? true : undefined}
+                      onChange={() => clearError('location')}
                     />
+                    {errors.location && <span className={styles.fieldError}>{errors.location}</span>}
                   </Form.Group>
 
                   <Form.Group className="mb-3" data-field="coords">
@@ -248,24 +257,37 @@ const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
                   </Row>
 
                   <Form.Group className="mb-3">
-                    <Form.Label className="fw-semibold">Noise Level *</Form.Label>
-                    <Form.Select name="noiselvl" defaultValue={1} className="rounded-0">
+                    <Form.Label className="fw-semibold">
+                      Noise Level <span className={styles.required}>*</span>
+                    </Form.Label>
+                    <Form.Select
+                      ref={noiseRef}
+                      name="noiselvl"
+                      defaultValue=""
+                      className={`rounded-0 ${errors.noiselvl ? styles.inputError : ''}`}
+                      aria-invalid={errors.noiselvl ? true : undefined}
+                      onChange={() => clearError('noiselvl')}
+                    >
+                      <option value="">Select noise level...</option>
                       <option value={1}>1 - Whisper (leaves rustling, AC hum)</option>
                       <option value={2}>2 - Quiet (soft conversation)</option>
                       <option value={3}>3 - Moderate (normal talking)</option>
                       <option value={4}>4 - Loud (busy cafe, group chatter)</option>
                       <option value={5}>5 - Very Loud (construction, lawnmower)</option>
                     </Form.Select>
+                    {errors.noiselvl && <span className={styles.fieldError}>{errors.noiselvl}</span>}
                   </Form.Group>
 
                   <Form.Group className="mb-3">
-                    <Form.Label className="fw-semibold">Image URL</Form.Label>
+                    <Form.Label className="fw-semibold">Photos</Form.Label>
                     <input
-                      type="url"
-                      name="imageUrl"
-                      placeholder="https://example.com/photo.jpg"
+                      type="file"
+                      name="images"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      multiple
                       className="form-control rounded-0"
                     />
+                    <Form.Text>Upload up to 5 JPEG, PNG, WebP, or GIF images (4 MB each).</Form.Text>
                   </Form.Group>
 
                   <Form.Group className="mb-3">

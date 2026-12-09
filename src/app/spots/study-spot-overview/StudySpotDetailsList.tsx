@@ -48,10 +48,7 @@ type StudySpotDetailsListProps = {
   compact?: boolean;
 };
 
-export default function StudySpotDetailsList({
-  spots,
-  compact,
-}: StudySpotDetailsListProps) {
+export default function StudySpotDetailsList({ spots, compact }: StudySpotDetailsListProps) {
   const router = useRouter();
   const { status } = useSession();
 
@@ -160,12 +157,9 @@ export default function StudySpotDetailsList({
             )}
 
             <div style={{ marginTop: '0.75rem' }}>
-                <button
-                  type="button"
-                  onClick={() => handleReportClick(spot.id)}
-                >
-                  Report Changes
-                </button>
+                  <button type="button" onClick={() => handleReportClick(spot.id)}>
+                    Report Changes
+                  </button>
               </div>
           </article>
         );

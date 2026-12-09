@@ -12,7 +12,11 @@ import {
   savePendingSpot,
 } from '@/app/dashboard/actions';
 import { toSlug } from '@/components/spots/spotHelpers';
+import LocationPickerWrapper, { type LatLng } from '@/components/spots/LocationPickerWrapper';
 import styles from './PendingSpotReview.module.css';
+
+// Round map-picked coordinates to a sensible precision for the lat/lng fields.
+const roundCoord = (n: number) => Math.round(n * 1e6) / 1e6;
 
 const AMENITIES = [
   { key: 'outlets', label: 'Outlets' },
@@ -53,6 +57,24 @@ export default function PendingSpotReview({ spot, mode }: { spot: Spot; mode: Mo
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const approved = mode === 'approved';
+
+  // Latitude/longitude are kept as strings so the fields stay submittable even
+  // mid-edit; the map and the number inputs both write to these.
+  const [latStr, setLatStr] = useState(spot.lat != null ? String(spot.lat) : '');
+  const [lngStr, setLngStr] = useState(spot.lng != null ? String(spot.lng) : '');
+
+  // The picker only shows a pin when both coordinates are valid numbers.
+  const latNum = Number(latStr);
+  const lngNum = Number(lngStr);
+  const pickerValue: LatLng | null =
+    latStr !== '' && lngStr !== '' && Number.isFinite(latNum) && Number.isFinite(lngNum)
+      ? { lat: latNum, lng: lngNum }
+      : null;
+
+  const handlePick = (value: LatLng) => {
+    setLatStr(String(roundCoord(value.lat)));
+    setLngStr(String(roundCoord(value.lng)));
+  };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -126,13 +148,36 @@ export default function PendingSpotReview({ spot, mode }: { spot: Spot; mode: Mo
         <label className={styles.full}>Location (building, floor, landmark)
           <input name="location" defaultValue={spot.location ?? ''} />
         </label>
+        <div className={styles.full}>
+          <LocationPickerWrapper value={pickerValue} onChange={handlePick} />
+        </div>
         <label>Latitude {approved ? '*' : '(required for approval)'}
-          <input name="lat" type="number" required={approved} step="any" min={-90} max={90} defaultValue={spot.lat ?? ''} placeholder="21.2984" />
+          <input
+            name="lat"
+            type="number"
+            required={approved}
+            step="any"
+            min={-90}
+            max={90}
+            value={latStr}
+            onChange={(e) => setLatStr(e.target.value)}
+            placeholder="21.2984"
+          />
         </label>
         <label>Longitude {approved ? '*' : '(required for approval)'}
-          <input name="lng" type="number" required={approved} step="any" min={-180} max={180} defaultValue={spot.lng ?? ''} placeholder="-157.8180" />
+          <input
+            name="lng"
+            type="number"
+            required={approved}
+            step="any"
+            min={-180}
+            max={180}
+            value={lngStr}
+            onChange={(e) => setLngStr(e.target.value)}
+            placeholder="-157.8180"
+          />
         </label>
-        <p className={styles.hint}>Verify the exact coordinates of this study spot before publishing or moving its map pin.</p>
+        <p className={styles.hint}>Click the map to drop or move the pin, or type exact coordinates below. Verify them before publishing.</p>
         <label>Coverage *
           <select name="coverage" defaultValue={spot.coverage} required>
             <option value="INDOOR">Indoor</option>

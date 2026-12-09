@@ -72,3 +72,38 @@
   box-shadow: 3px 3px 0 #000;
   background: var(--color-accent, #8eb3eb) !important;
 }
+
+/* Validation feedback */
+.errorSummary {
+  border: 1.5px solid #000;
+  background: #ffc4c4;
+  box-shadow: 3px 3px 0 #000;
+  color: #000;
+  font-weight: 800;
+  font-size: 13px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+}
+
+.errorSummary ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-weight: 700;
+}
+
+.inputError {
+  border: 1.5px solid #8b1313 !important;
+  background: #fff5f5;
+}
+
+.fieldError {
+  display: block;
+  margin-top: 4px;
+  color: #8b1313;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.required {
+  color: #8b1313;
+}

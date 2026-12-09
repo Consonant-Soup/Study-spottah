@@ -120,3 +120,16 @@
   font-size: 11px;
   padding: 6px 14px;
 }
+
+.viewBtn {
+  background-color: var(--color-main, #91a8eb) !important;
+  border-color: var(--color-main, #91a8eb) !important;
+  color: #000 !important;
+  font-weight: 600;
+}
+
+.viewBtn:hover {
+  background-color: var(--color-accent, #8eb3eb) !important;
+  border-color: var(--color-accent, #8eb3eb) !important;
+  color: #000 !important;
+}

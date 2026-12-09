@@ -4,7 +4,7 @@ import styles from './page.module.css';
 
 export default async function StudySpotOverview() {
   const spots = await getApprovedSpots();
-
+  
   return (
     <main className={styles.page}>
       <div className={styles.content}>

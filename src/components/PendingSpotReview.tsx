@@ -155,13 +155,22 @@ export default function PendingSpotReview({ spot, mode }: { spot: Spot; mode: Mo
       <h4 className={styles.sectionTitle}>Amenities and nearby resources</h4>
       <div className={styles.amenities}>
         {AMENITIES.map(({ key, label }) => (
-          <label key={key}>{label}
-            <select name={key} defaultValue={spot[key]}>
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
-              <option value="unknown">Unknown</option>
-            </select>
-          </label>
+          <div key={key} className={styles.amenityGroup}>
+            <span className={styles.amenityLabel}>{label}</span>
+            <div className={styles.radioRow}>
+              {(['yes', 'no', 'unknown'] as const).map((option) => (
+                <label key={option} className={styles.radioOption}>
+                  <input
+                    type="radio"
+                    name={key}
+                    value={option}
+                    defaultChecked={spot[key] === option}
+                  />
+                  <span>{option.charAt(0).toUpperCase() + option.slice(1)}</span>
+                </label>
+              ))}
+            </div>
+          </div>
         ))}
       </div>
       {error && <p role="alert" className={styles.error}>{error}</p>}

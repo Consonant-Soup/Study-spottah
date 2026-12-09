@@ -48,6 +48,12 @@ export const AddSpotSchema = Yup.object({
   comments: Yup.string().optional(),
 });
 
+export const EditSpotSchema = AddSpotSchema.shape({
+  spotId: Yup.number().integer().positive().required('Spot ID is required'),
+  description: Yup.string().optional(),
+  reason: Yup.string().max(500, 'Reason must be 500 characters or fewer').optional(),
+});
+
 export const EditStuffSchema = Yup.object({
   id: Yup.number().required(),
   name: Yup.string().required(),

@@ -1,4 +1,4 @@
-import { Role, type Spot } from '@prisma/client';
+import { Role, SpotStatus } from '@prisma/client';
 import { auth } from '@/lib/auth';
 import { loggedInProtectedPage } from '@/lib/page-protection';
 import { prisma } from '@/lib/prisma';
@@ -37,15 +37,14 @@ const ProfilePage = async () => {
   // 2. Check if the logged-in user is an admin
   const isAdmin = currentUser?.role === Role.ADMIN;
 
-  if (isAdmin) {
+    if (isAdmin) {
     const [totalUsers, totalProfiles, spots] = await Promise.all([
       prisma.user.count(),
       prisma.profile.count(),
-      prisma.$queryRaw<Spot[]>`
-        SELECT *
-        FROM "Spot"
-        ORDER BY "id" DESC
-      `,
+      prisma.spot.findMany({
+        where: { status: SpotStatus.APPROVED },
+        orderBy: { id: 'desc' },
+      }),
     ]);
 
     return (

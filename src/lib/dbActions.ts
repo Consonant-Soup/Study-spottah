@@ -1,6 +1,6 @@
 'use server';
 
-import { Condition, YesNoUnknown, NoiseLevel, Coverage, SpotStatus, Standing, Prisma, Role } from '@prisma/client';
+import { Condition, YesNoUnknown, NoiseLevel, Coverage, SpotStatus, Standing, Prisma, Role, SpotComment } from '@prisma/client';
 import { Stuff } from '@prisma/client';
 import { hash } from 'bcrypt';
 import { redirect } from 'next/navigation';
@@ -173,6 +173,7 @@ export async function addProfiles(profile: {
 }
 
 
+
 /**
  * Edits an existing stuff in the database.
  * @param stuff, an object with the following properties: id, name, quantity, owner, condition.
@@ -333,4 +334,157 @@ export async function getApprovedSpots() {
     where: { status: SpotStatus.APPROVED },
     orderBy: { id: 'asc' },
   });
+}
+
+export type SpotEditInput = {
+  spotId: number;
+  name: string;
+  description?: string;
+  location?: string;
+  coverage: string;
+  outlets: string;
+  foodAllowed: string;
+  microwave: string;
+  groupstudy: string;
+  ac: string;
+  printer: string;
+  computers: string;
+  whiteboard: string;
+  projector: string;
+  chalkboard: string;
+  windows: string;
+  tutors: string;
+  freePaper: string;
+  largeFormatPrinter: string;
+  nearBathroom: string;
+  nearWaterFountain: string;
+  nearVendingMachine: string;
+  nearFoodStore: string;
+  nearBusStop: string;
+  nearShuttle: string;
+  noiselvl: number;
+  imageUrl?: string;
+  comments?: string;
+  reason?: string;
+};
+
+// User submits a suggested edit
+export async function submitSpotEdit(data: SpotEditInput) {
+  const session = await auth();
+  if (!session?.user?.email) throw new Error('Sign in to report changes to a study spot.');
+
+  const user = await prisma.user.findUnique({
+    where: { email: session.user.email },
+    select: { id: true },
+  });
+
+  const mappedNoise = noiseLevelMap[data.noiselvl] ?? NoiseLevel.LEVEL_1;
+
+  await prisma.spotEditRequest.create({
+    data: {
+       spotId: Number(data.spotId),
+      submittedByUserId: user?.id ?? null,
+      status: SpotStatus.PENDING,
+      name: data.name,
+      description: data.description || null,
+      location: data.location || null,
+      coverage: toCoverage(data.coverage),
+      outlets: toYesNoUnknown(data.outlets),
+      foodAllowed: toYesNoUnknown(data.foodAllowed),
+      microwave: toYesNoUnknown(data.microwave),
+      groupstudy: toYesNoUnknown(data.groupstudy),
+      ac: toYesNoUnknown(data.ac),
+      printer: toYesNoUnknown(data.printer),
+      computers: toYesNoUnknown(data.computers),
+      whiteboard: toYesNoUnknown(data.whiteboard),
+      projector: toYesNoUnknown(data.projector),
+      chalkboard: toYesNoUnknown(data.chalkboard),
+      windows: toYesNoUnknown(data.windows),
+      tutors: toYesNoUnknown(data.tutors),
+      freePaper: toYesNoUnknown(data.freePaper),
+      largeFormatPrinter: toYesNoUnknown(data.largeFormatPrinter),
+      nearBathroom: toYesNoUnknown(data.nearBathroom),
+      nearWaterFountain: toYesNoUnknown(data.nearWaterFountain),
+      nearVendingMachine: toYesNoUnknown(data.nearVendingMachine),
+      nearFoodStore: toYesNoUnknown(data.nearFoodStore),
+      nearBusStop: toYesNoUnknown(data.nearBusStop),
+      nearShuttle: toYesNoUnknown(data.nearShuttle),
+      noiselvl: mappedNoise,
+      imageUrl: data.imageUrl || null,
+      comments: data.comments || null,
+      reason: data.reason || null,
+    },
+  });
+
+  revalidatePath('/dashboard');
+}
+
+// Admin approves edit: copies changes onto the live Spot and marks request APPROVED
+export async function approveSpotEdit(requestId: number) {
+  await assertAdmin();
+
+  const request = await prisma.spotEditRequest.findUnique({
+    where: { id: requestId },
+  });
+
+  if (!request || request.status !== SpotStatus.PENDING) {
+    throw new Error('Edit request not found or already processed.');
+  }
+
+  await prisma.$transaction([
+    prisma.spot.update({
+      where: { id: request.spotId },
+      data: {
+        name: request.name,
+        description: request.description,
+        location: request.location,
+        coverage: request.coverage,
+        outlets: request.outlets,
+        foodAllowed: request.foodAllowed,
+        microwave: request.microwave,
+        groupstudy: request.groupstudy,
+        ac: request.ac,
+        printer: request.printer,
+        computers: request.computers,
+        whiteboard: request.whiteboard,
+        projector: request.projector,
+        chalkboard: request.chalkboard,
+        windows: request.windows,
+        tutors: request.tutors,
+        freePaper: request.freePaper,
+        largeFormatPrinter: request.largeFormatPrinter,
+        nearBathroom: request.nearBathroom,
+        nearWaterFountain: request.nearWaterFountain,
+        nearVendingMachine: request.nearVendingMachine,
+        nearFoodStore: request.nearFoodStore,
+        nearBusStop: request.nearBusStop,
+        nearShuttle: request.nearShuttle,
+        noiselvl: request.noiselvl,
+        imageUrl: request.imageUrl,
+        comments: request.comments,
+      },
+    }),
+    prisma.spotEditRequest.update({
+      where: { id: requestId },
+      data: { status: SpotStatus.APPROVED },
+    }),
+  ]);
+
+  revalidatePath('/dashboard');
+  revalidatePath('/spots');
+  revalidatePath('/spots/study-spot-overview');
+  revalidatePath('/spots/[slug]', 'page');
+}
+
+// Admin rejects edit
+export async function rejectSpotEdit(requestId: number) {
+  await assertAdmin();
+
+  const updated = await prisma.spotEditRequest.update({
+    where: { id: Number(requestId) },
+    data: { status: SpotStatus.REJECTED },
+  });
+
+  console.log('Rejected edit request:', updated.id, updated.status);
+  revalidatePath('/dashboard');
 }

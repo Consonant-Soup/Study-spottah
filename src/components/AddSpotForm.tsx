@@ -161,11 +161,20 @@ const AddSpotForm: React.FC = () => {
                       <Col xs={12} sm={6} key={field.name}>
                         <Form.Group className="mb-3">
                           <Form.Label className="fw-semibold">{field.label}</Form.Label>
-                          <select name={field.name} defaultValue="unknown" className="form-select rounded-0">
-                            <option value="yes">Yes</option>
-                            <option value="no">No</option>
-                            <option value="unknown">Unknown</option>
-                          </select>
+                          <div>
+                            {(['yes', 'no', 'unknown'] as const).map((option) => (
+                              <Form.Check
+                                inline
+                                key={option}
+                                type="radio"
+                                id={`${field.name}-${option}`}
+                                name={field.name}
+                                value={option}
+                                label={option.charAt(0).toUpperCase() + option.slice(1)}
+                                defaultChecked={option === 'unknown'}
+                              />
+                            ))}
+                          </div>
                         </Form.Group>
                       </Col>
                     ))}
@@ -178,11 +187,20 @@ const AddSpotForm: React.FC = () => {
                       <Col xs={12} sm={6} key={field.name}>
                         <Form.Group className="mb-3">
                           <Form.Label className="fw-semibold">{field.label}</Form.Label>
-                          <select name={field.name} defaultValue="unknown" className="form-select rounded-0">
-                            <option value="yes">Yes</option>
-                            <option value="no">No</option>
-                            <option value="unknown">Unknown</option>
-                          </select>
+                          <div>
+                            {(['yes', 'no', 'unknown'] as const).map((option) => (
+                              <Form.Check
+                                inline
+                                key={option}
+                                type="radio"
+                                id={`${field.name}-${option}`}
+                                name={field.name}
+                                value={option}
+                                label={option.charAt(0).toUpperCase() + option.slice(1)}
+                                defaultChecked={option === 'unknown'}
+                              />
+                            ))}
+                          </div>
                         </Form.Group>
                       </Col>
                     ))}
@@ -195,11 +213,20 @@ const AddSpotForm: React.FC = () => {
                       <Col xs={12} sm={6} key={field.name}>
                         <Form.Group className="mb-3">
                           <Form.Label className="fw-semibold">{field.label}</Form.Label>
-                          <select name={field.name} defaultValue="unknown" className="form-select rounded-0">
-                            <option value="yes">Yes</option>
-                            <option value="no">No</option>
-                            <option value="unknown">Unknown</option>
-                          </select>
+                           <div>
+                            {(['yes', 'no', 'unknown'] as const).map((option) => (
+                              <Form.Check
+                                inline
+                                key={option}
+                                type="radio"
+                                id={`${field.name}-${option}`}
+                                name={field.name}
+                                value={option}
+                                label={option.charAt(0).toUpperCase() + option.slice(1)}
+                                defaultChecked={option === 'unknown'}
+                              />
+                            ))}
+                          </div>
                         </Form.Group>
                       </Col>
                     ))}

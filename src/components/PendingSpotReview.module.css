@@ -28,3 +28,63 @@
 .actions .approveButton { background:#7d9946; }
 .actions .deleteButton { background:#ffc4c4; }
 .actions .viewButton { background:#8eb3eb; }
+.amenityGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.amenityLabel {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #111;
+}
+
+.radioRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  min-height: 36px;
+}
+
+.radioOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #000;
+  cursor: pointer;
+}
+
+.radioOption input[type='radio'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid #000;
+  border-radius: 0;
+  background-color: #fff;
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.radioOption input[type='radio']:hover {
+  box-shadow: 2px 2px 0 #000;
+}
+
+.radioOption input[type='radio']:checked {
+  background-color: #7d9946;
+}
+
+.radioOption input[type='radio']:checked::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background-color: #fff;
+}

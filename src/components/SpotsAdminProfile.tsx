@@ -9,6 +9,7 @@ import { signOut } from 'next-auth/react';
 import swal from 'sweetalert';
 import { deleteSpot, updateEmail, updateProfilePic, updateUsername } from '@/lib/dbActions';
 import styles from './SpotsProfile.module.css';
+import { toSlug } from '@/components/spots/spotHelpers';
 
 interface AdminProfileViewProps {
   profile: Profile;
@@ -256,22 +257,30 @@ const AdminProfileView: React.FC<AdminProfileViewProps> = ({
                     return (
                       <ListGroup.Item
                         key={spot.id}
-                        className={`${styles.listItem} d-flex justify-content-between align-items-center`}
+                        className={`${styles.listItem} d-flex align-items-center`}
                       >
                         <div>
                           <strong>{spotLabel}</strong>
                         </div>
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          disabled={deletingId === spot.id}
-                          className="rounded-0"
-                          onClick={() => handleDeleteSpot(spot.id, spotLabel)}
-                        >
-                          {deletingId === spot.id ? 'Deleting...' : 'Delete'}
-                        </Button>
 
-                    </ListGroup.Item>
+                        <div className="ms-auto d-flex align-items-center gap-1">
+                          <Link
+                            href={`/spots/${toSlug(spot.name)}`}
+                            className={`btn btn-sm rounded-0 ${styles.viewBtn}`}
+                          >
+                            View
+                          </Link>
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            disabled={deletingId === spot.id}
+                            className="rounded-0"
+                            onClick={() => handleDeleteSpot(spot.id, spotLabel)}
+                          >
+                            {deletingId === spot.id ? 'Deleting...' : 'Delete'}
+                          </Button>
+                        </div>
+                      </ListGroup.Item>
                     );
                     })
                 )}

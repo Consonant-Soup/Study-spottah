@@ -152,6 +152,81 @@ export default function PendingSpotReview({ spot, mode }: { spot: Spot; mode: Mo
           <span className={styles.eyebrow}>{approved ? 'PUBLISHED' : 'PENDING REVIEW'} · #{spot.id}</span>
           <p>Submitted {new Date(spot.createdAt).toLocaleDateString('en-US')}</p>
         </div>
+        <span className={`${styles.status} ${approved ? styles.approvedStatus : ''}`}>{approved ? 'APPROVED' : 'PENDING'}</span>
+      </div>
+      <input type="hidden" name="spotId" value={spot.id} />
+      <div className={styles.grid}>
+        <label className={styles.full}>Spot name *
+          <input name="name" required maxLength={160} defaultValue={spot.name} />
+        </label>
+        <label className={styles.full}>Description
+          <textarea name="description" rows={2} defaultValue={spot.description ?? ''} />
+        </label>
+        <label className={styles.full}>Location (building, floor, landmark)
+          <input name="location" defaultValue={spot.location ?? ''} />
+        </label>
+        <label>Latitude {approved ? '*' : '(required for approval)'}
+          <input name="lat" type="number" required={approved} step="any" min={-90} max={90} defaultValue={spot.lat ?? ''} placeholder="21.2984" />
+        </label>
+        <label>Longitude {approved ? '*' : '(required for approval)'}
+          <input name="lng" type="number" required={approved} step="any" min={-180} max={180} defaultValue={spot.lng ?? ''} placeholder="-157.8180" />
+        </label>
+        <p className={styles.hint}>Verify the exact coordinates of this study spot before publishing or moving its map pin.</p>
+        <label>Coverage *
+          <select name="coverage" defaultValue={spot.coverage} required>
+            <option value="INDOOR">Indoor</option>
+            <option value="OUTDOOR">Outdoor</option>
+            <option value="OUTDOOR_COVERED">Outdoor, covered</option>
+          </select>
+        </label>
+        <label>Noise level *
+          <select name="noiselvl" defaultValue={spot.noiselvl} required>
+            {NOISE_LEVELS.map((level) => <option key={level.value} value={level.value}>{level.label}</option>)}
+          </select>
+        </label>
+        <label className={styles.full}>Image URL
+          <input name="imageUrl" type="url" defaultValue={spot.imageUrl ?? ''} placeholder="https://..." />
+        </label>
+        <label className={styles.full}>Additional notes
+          <textarea name="comments" rows={2} defaultValue={spot.comments ?? ''} />
+        </label>
+      </div>
+      <h4 className={styles.sectionTitle}>Amenities and nearby resources</h4>
+      <div className={styles.amenities}>
+        {AMENITIES.map(({ key, label }) => (
+          <div key={key} className={styles.amenityGroup}>
+            <span className={styles.amenityLabel}>{label}</span>
+            <div className={styles.radioRow}>
+              {(['yes', 'no', 'unknown'] as const).map((option) => (
+                <label key={option} className={styles.radioOption}>
+                  <input
+                    type="radio"
+                    name={key}
+                    value={option}
+                    defaultChecked={spot[key] === option}
+                  />
+                  <span>{option.charAt(0).toUpperCase() + option.slice(1)}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      {message && <p role="status" className={styles.success}>{message}</p>}
+      <div className={styles.actions}>
+        <span>{approved ? 'Edits keep this spot approved.' : 'You can save a pending draft without approving.'}</span>
+        <div className={styles.buttonGroup}>
+          {approved && <Link className={`${styles.actionButton} ${styles.viewButton}`} href={`/spots/${toSlug(spot.name)}`}>View</Link>}
+          <button className={`${styles.actionButton} ${styles.saveButton}`} type="submit" value="save" disabled={busy}>{busy ? 'Working…' : 'Save edits'}</button>
+          {approved ? (
+            <button className={`${styles.actionButton} ${styles.deleteButton}`} type="button" disabled={busy} onClick={() => handleStatus('delete')}>Delete</button>
+          ) : (
+            <>
+              <button className={`${styles.actionButton} ${styles.approveButton}`} type="submit" value="approve" disabled={busy}>Approve</button>
+              <button className={`${styles.actionButton} ${styles.deleteButton}`} type="button" disabled={busy} onClick={() => handleStatus('reject')}>Reject</button>
+            </>
+          )}
         <input type="hidden" name="spotId" value={spot.id} />
         <div className={styles.grid}>
           <label className={styles.full}>Spot name *

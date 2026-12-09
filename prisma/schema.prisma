@@ -24,6 +24,7 @@ model User {
   role             Role   @default(USER)
   spotComments     SpotComment[] @relation("SpotCommentAuthor")
   spotCommentVotes SpotCommentVote[]
+  editRequests     SpotEditRequest[]
 }
 
 enum Condition {
@@ -137,6 +138,7 @@ model Spot {
 
   meetings Meeting[]
   spotComments SpotComment[]
+  editRequests SpotEditRequest[]
   images       SpotImage[]
 }
 
@@ -221,4 +223,47 @@ model MeetingParticipant {
 
   @@id([meetingId, profileId])
   @@index([profileId, response])
+}
+
+model SpotEditRequest {
+  id                 Int          @id @default(autoincrement())
+  createdAt          DateTime     @default(now()) @db.Timestamptz(3)
+  status             SpotStatus   @default(PENDING)
+  spotId             Int
+  spot               Spot         @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  submittedByUserId  Int?
+  submittedBy        User?        @relation(fields: [submittedByUserId], references: [id], onDelete: SetNull)
+
+  // Proposed changes
+  name               String
+  description        String?
+  location           String?
+  coverage           Coverage
+  outlets            YesNoUnknown @default(unknown)
+  foodAllowed        YesNoUnknown @default(unknown)
+  microwave          YesNoUnknown @default(unknown)
+  groupstudy         YesNoUnknown @default(unknown)
+  ac                 YesNoUnknown @default(unknown)
+  printer            YesNoUnknown @default(unknown)
+  computers          YesNoUnknown @default(unknown)
+  whiteboard         YesNoUnknown @default(unknown)
+  projector          YesNoUnknown @default(unknown)
+  chalkboard         YesNoUnknown @default(unknown)
+  windows            YesNoUnknown @default(unknown)
+  tutors             YesNoUnknown @default(unknown)
+  freePaper          YesNoUnknown @default(unknown)
+  largeFormatPrinter YesNoUnknown @default(unknown)
+  nearBathroom       YesNoUnknown @default(unknown)
+  nearWaterFountain  YesNoUnknown @default(unknown)
+  nearVendingMachine YesNoUnknown @default(unknown)
+  nearFoodStore      YesNoUnknown @default(unknown)
+  nearBusStop        YesNoUnknown @default(unknown)
+  nearShuttle        YesNoUnknown @default(unknown)
+  noiselvl           NoiseLevel
+  imageUrl           String?
+  comments           String?
+  reason             String?      // Optional note explaining why the edit was requested
+
+  @@index([status, createdAt])
+  @@index([spotId])
 }

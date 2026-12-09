@@ -1,11 +1,10 @@
+'use client';
+
 import type { Spot } from '@prisma/client';
 import { getNoiseNumber, noiseLabel } from '@/components/spots/spotHelpers';
 import styles from './page.module.css';
-
-type StudySpotDetailsListProps = {
-  spots: Spot[];
-  compact?: boolean;
-};
+import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 
 const coverageLabel = (c: string) => {
   if (c === 'OUTDOOR_COVERED') return 'Outdoor (Covered)';
@@ -44,7 +43,23 @@ const NEARBY_FIELDS = [
   { key: 'nearShuttle', label: 'Rainbow Shuttle' },
 ] as const;
 
+type StudySpotDetailsListProps = {
+  spots: Spot[];
+  compact?: boolean;
+};
+
 export default function StudySpotDetailsList({ spots, compact }: StudySpotDetailsListProps) {
+  const router = useRouter();
+  const { status } = useSession();
+
+  const handleReportClick = (spotId: number) => {
+    const targetUrl = `/spots/study-spot-overview/${spotId}/edit`;
+    if (status === 'unauthenticated') {
+      router.push(`/auth/signin?callbackUrl=${encodeURIComponent(targetUrl)}`);
+      return;
+    }
+    router.push(targetUrl);
+  };
   return (
     <div className={styles.spotList}>
       {spots.map((spot) => {
@@ -140,6 +155,12 @@ export default function StudySpotDetailsList({ spots, compact }: StudySpotDetail
                 <p className={styles.comments}>{spot.comments}</p>
               </div>
             )}
+
+            <div style={{ marginTop: '0.75rem' }}>
+                  <button type="button" onClick={() => handleReportClick(spot.id)}>
+                    Report Changes
+                  </button>
+              </div>
           </article>
         );
       })}

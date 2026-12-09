@@ -124,6 +124,23 @@ const AddSpotForm: React.FC = () => {
       return;
     }
 
+    const images = data.getAll('images').filter(
+      (image): image is File => image instanceof File && image.size > 0,
+    );
+    if (images.length > 5) {
+      swal('Too Many Photos', 'Upload no more than 5 photos.', 'warning');
+      return;
+    }
+    if (images.some((image) => !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(image.type))) {
+      swal('Unsupported Photo', 'Photos must be JPEG, PNG, WebP, or GIF images.', 'warning');
+      return;
+    }
+    if (images.some((image) => image.size > 4 * 1024 * 1024)) {
+      swal('Photo Too Large', 'Each photo must be 4 MB or smaller.', 'warning');
+      return;
+    }
+
+    await addSpots(data);
     setErrors({});
     const getField = (key: string) => (data.get(key) as string) || 'unknown';
 
@@ -341,15 +358,17 @@ const AddSpotForm: React.FC = () => {
                     {errors.noiselvl && <span className={styles.fieldError}>{errors.noiselvl}</span>}
                   </Form.Group>
 
-                  {/* Image URL */}
+                  {/* Study spot photos */}
                   <Form.Group className="mb-3">
-                    <Form.Label className="fw-semibold">Image URL</Form.Label>
+                    <Form.Label className="fw-semibold">Photos</Form.Label>
                     <input
-                      type="url"
-                      name="imageUrl"
-                      placeholder="https://example.com/photo.jpg"
+                      type="file"
+                      name="images"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      multiple
                       className="form-control rounded-0"
                     />
+                    <Form.Text>Upload up to 5 JPEG, PNG, WebP, or GIF images (4 MB each).</Form.Text>
                   </Form.Group>
 
                   {/* Comments */}

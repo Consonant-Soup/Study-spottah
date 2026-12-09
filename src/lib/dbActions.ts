@@ -65,73 +65,81 @@ function toCoverage(value: string): Coverage {
   return Coverage.INDOOR;
 }
 
-export async function addSpots(spot: {
-  name: string;
-  description?: string;
-  location?: string;
-  lat?: number;
-  lng?: number;
-  coverage: string;
-  outlets: string;
-  foodAllowed: string;
-  microwave: string;
-  groupstudy: string;
-  ac: string;
-  printer: string;
-  computers: string;
-  whiteboard: string;
-  projector: string;
-  chalkboard: string;
-  windows: string;
-  tutors: string;
-  freePaper: string;
-  largeFormatPrinter: string;
-  nearBathroom: string;
-  nearWaterFountain: string;
-  nearVendingMachine: string;
-  nearFoodStore: string;
-  nearBusStop: string;
-  nearShuttle: string;
-  noiselvl: number;
-  imageUrl?: string;
-  comments?: string;
-}) {
+const MAX_SPOT_IMAGES = 5;
+const MAX_SPOT_IMAGE_SIZE = 4 * 1024 * 1024;
+const MAX_SPOT_IMAGES_SIZE = 20 * 1024 * 1024;
+const ALLOWED_SPOT_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+
+export async function addSpots(data: FormData) {
   const session = await auth();
   if (!session?.user?.email) throw new Error('Sign in to submit a study spot.');
-  const mappedNoise = noiseLevelMap[spot.noiselvl] ?? NoiseLevel.LEVEL_1;
+
+  const getText = (key: string) => {
+    const value = data.get(key);
+    return typeof value === 'string' ? value.trim() : '';
+  };
+  const images = data.getAll('images');
+  if (images.some((image) => !(image instanceof File))) {
+    throw new Error('Invalid image upload.');
+  }
+  const uploadedImages = images.filter((image): image is File => image instanceof File && image.size > 0);
+  if (uploadedImages.length > MAX_SPOT_IMAGES) {
+    throw new Error(`Upload no more than ${MAX_SPOT_IMAGES} photos.`);
+  }
+  let totalImageSize = 0;
+  for (const image of uploadedImages) {
+    if (!ALLOWED_SPOT_IMAGE_TYPES.has(image.type)) {
+      throw new Error('Photos must be JPEG, PNG, WebP, or GIF images.');
+    }
+    if (image.size > MAX_SPOT_IMAGE_SIZE) {
+      throw new Error('Each photo must be 4 MB or smaller.');
+    }
+    totalImageSize += image.size;
+  }
+  if (totalImageSize > MAX_SPOT_IMAGES_SIZE) {
+    throw new Error('The combined photo size must be 20 MB or smaller.');
+  }
+
+  const name = getText('name');
+  if (!name || name.length > 160) throw new Error('Spot name must be between 1 and 160 characters.');
+  const noiselvl = Number(data.get('noiselvl'));
+  const mappedNoise = noiseLevelMap[noiselvl] ?? NoiseLevel.LEVEL_1;
 
   await prisma.spot.create({
     data: {
       status: SpotStatus.PENDING,
-      name: spot.name,
-      description: spot.description || null,
-      location: spot.location || null,
-      lat: spot.lat ?? null,
-      lng: spot.lng ?? null,
-      coverage: toCoverage(spot.coverage),
-      outlets: toYesNoUnknown(spot.outlets),
-      foodAllowed: toYesNoUnknown(spot.foodAllowed),
-      microwave: toYesNoUnknown(spot.microwave),
-      groupstudy: toYesNoUnknown(spot.groupstudy),
-      ac: toYesNoUnknown(spot.ac),
-      printer: toYesNoUnknown(spot.printer),
-      computers: toYesNoUnknown(spot.computers),
-      whiteboard: toYesNoUnknown(spot.whiteboard),
-      projector: toYesNoUnknown(spot.projector),
-      chalkboard: toYesNoUnknown(spot.chalkboard),
-      windows: toYesNoUnknown(spot.windows),
-      tutors: toYesNoUnknown(spot.tutors),
-      freePaper: toYesNoUnknown(spot.freePaper),
-      largeFormatPrinter: toYesNoUnknown(spot.largeFormatPrinter),
-      nearBathroom: toYesNoUnknown(spot.nearBathroom),
-      nearWaterFountain: toYesNoUnknown(spot.nearWaterFountain),
-      nearVendingMachine: toYesNoUnknown(spot.nearVendingMachine),
-      nearFoodStore: toYesNoUnknown(spot.nearFoodStore),
-      nearBusStop: toYesNoUnknown(spot.nearBusStop),
-      nearShuttle: toYesNoUnknown(spot.nearShuttle),
+      name,
+      description: getText('description') || null,
+      location: getText('location') || null,
+      coverage: toCoverage(getText('coverage')),
+      outlets: toYesNoUnknown(getText('outlets')),
+      foodAllowed: toYesNoUnknown(getText('foodAllowed')),
+      microwave: toYesNoUnknown(getText('microwave')),
+      groupstudy: toYesNoUnknown(getText('groupstudy')),
+      ac: toYesNoUnknown(getText('ac')),
+      printer: toYesNoUnknown(getText('printer')),
+      computers: toYesNoUnknown(getText('computers')),
+      whiteboard: toYesNoUnknown(getText('whiteboard')),
+      projector: toYesNoUnknown(getText('projector')),
+      chalkboard: toYesNoUnknown(getText('chalkboard')),
+      windows: toYesNoUnknown(getText('windows')),
+      tutors: toYesNoUnknown(getText('tutors')),
+      freePaper: toYesNoUnknown(getText('freePaper')),
+      largeFormatPrinter: toYesNoUnknown(getText('largeFormatPrinter')),
+      nearBathroom: toYesNoUnknown(getText('nearBathroom')),
+      nearWaterFountain: toYesNoUnknown(getText('nearWaterFountain')),
+      nearVendingMachine: toYesNoUnknown(getText('nearVendingMachine')),
+      nearFoodStore: toYesNoUnknown(getText('nearFoodStore')),
+      nearBusStop: toYesNoUnknown(getText('nearBusStop')),
+      nearShuttle: toYesNoUnknown(getText('nearShuttle')),
       noiselvl: mappedNoise,
-      imageUrl: spot.imageUrl || null,
-      comments: spot.comments || null,
+      comments: getText('comments') || null,
+      images: {
+        create: await Promise.all(uploadedImages.map(async (image) => ({
+          mimeType: image.type,
+          data: Buffer.from(await image.arrayBuffer()),
+        }))),
+      },
     },
   });
   redirect('/spots/submitted');

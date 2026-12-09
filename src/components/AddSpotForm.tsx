@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { Alert, Button, Card, Col, Container, Form, Row } from 'react-bootstrap';
-import swal from 'sweetalert';
 import { addSpots } from '@/lib/dbActions';
 import LocationPickerWrapper, { type LatLng } from '@/components/spots/LocationPickerWrapper';
 import styles from './AddSpotForm.module.css';
@@ -42,10 +41,19 @@ const ADJACENCY_FIELDS = [
   { name: 'nearShuttle', label: 'Near the Rainbow Shuttle?' },
 ] as const;
 
+// Photo limits; the server action enforces the same rules.
+const MAX_PHOTOS = 5;
+const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+// Field keys that can carry an inline validation error.
 type FieldErrors = {
   name?: string;
+  location?: string;
   coords?: string;
   coverage?: string;
+  noiselvl?: string;
+  images?: string;
 };
 
 type AddSpotFormProps = {
@@ -53,76 +61,84 @@ type AddSpotFormProps = {
   initialCoords?: LatLng | null;
 };
 
+/** Checks the chosen photo files before uploading; returns an error message or ''. */
+function validatePhotos(data: FormData): string {
+  const photos = data.getAll('images').filter((file): file is File => file instanceof File && file.size > 0);
+  if (photos.length > MAX_PHOTOS) return `Upload no more than ${MAX_PHOTOS} photos.`;
+  if (photos.some((photo) => !PHOTO_TYPES.includes(photo.type))) return 'Photos must be JPEG, PNG, WebP, or GIF images.';
+  if (photos.some((photo) => photo.size > MAX_PHOTO_BYTES)) return 'Each photo must be 4 MB or smaller.';
+  return '';
+}
+
 const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   // Admins can only approve a spot that has a location, so a pin is required.
   const [coords, setCoords] = useState<LatLng | null>(initialCoords);
 
+  // Clear a single field's error as soon as the user fixes it.
+  const clearError = (field: keyof FieldErrors) => {
+    setErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
   const handlePick = (value: LatLng) => {
     setCoords(value);
-    setErrors((prev) => ({ ...prev, coords: undefined }));
+    clearError('coords');
+  };
+
+  const handleReset = () => {
+    setErrors({});
+    setFormError('');
+    setCoords(initialCoords);
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
     const data = new FormData(form);
+    const getText = (key: string) => {
+      const value = data.get(key);
+      return typeof value === 'string' ? value.trim() : '';
+    };
+
+    // Collect every problem so the student sees all of them at once.
     const nextErrors: FieldErrors = {};
-
-    const name = (data.get('name') as string | null)?.trim() ?? '';
-    if (!name) nextErrors.name = 'Spot name is required.';
-
+    if (!getText('name')) nextErrors.name = 'Spot name is required.';
+    if (!getText('location')) nextErrors.location = 'Location is required.';
     if (!coords) nextErrors.coords = 'Click the map to pin where this spot is.';
-
-    const coverage = (data.get('coverage') as string | null) ?? '';
-    if (!coverage) nextErrors.coverage = 'Coverage is required.';
+    if (!getText('coverage')) nextErrors.coverage = 'Please select a coverage type.';
+    if (!getText('noiselvl')) nextErrors.noiselvl = 'Please select a noise level.';
+    const photoError = validatePhotos(data);
+    if (photoError) nextErrors.images = photoError;
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0 || !coords) {
-      setFormError('Please fill in the required fields highlighted below before submitting.');
-      form.querySelector('.is-invalid')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setFormError('Please fix the highlighted fields below before submitting.');
+      // Wait for React to render the error styles, then scroll to the first one.
+      setTimeout(() => {
+        form.querySelector('.is-invalid')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 0);
       return;
     }
 
     setFormError('');
+    data.set('lat', String(coords.lat));
+    data.set('lng', String(coords.lng));
 
-    const getField = (key: string) => (data.get(key) as string) || 'unknown';
-
+    setSubmitting(true);
     try {
-      await addSpots({
-        name,
-        description: (data.get('description') as string)?.trim() || undefined,
-        location: (data.get('location') as string)?.trim() || undefined,
-        lat: coords.lat,
-        lng: coords.lng,
-        coverage,
-        outlets: getField('outlets'),
-        foodAllowed: getField('foodAllowed'),
-        microwave: getField('microwave'),
-        groupstudy: getField('groupstudy'),
-        ac: getField('ac'),
-        printer: getField('printer'),
-        computers: getField('computers'),
-        whiteboard: getField('whiteboard'),
-        projector: getField('projector'),
-        chalkboard: getField('chalkboard'),
-        windows: getField('windows'),
-        tutors: getField('tutors'),
-        freePaper: getField('freePaper'),
-        largeFormatPrinter: getField('largeFormatPrinter'),
-        nearBathroom: getField('nearBathroom'),
-        nearWaterFountain: getField('nearWaterFountain'),
-        nearVendingMachine: getField('nearVendingMachine'),
-        nearFoodStore: getField('nearFoodStore'),
-        nearBusStop: getField('nearBusStop'),
-        nearShuttle: getField('nearShuttle'),
-        noiselvl: Number(data.get('noiselvl')) || 1,
-        imageUrl: (data.get('imageUrl') as string)?.trim() || undefined,
-        comments: (data.get('comments') as string)?.trim() || undefined,
-      });
+      // On success the server action redirects to /spots/submitted.
+      await addSpots(data);
     } catch {
-      swal('Something went wrong', 'Your spot could not be submitted. Please try again.', 'error');
+      setFormError('Your spot could not be submitted. Please check the details and try again.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -142,7 +158,7 @@ const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
               </Card.Header>
 
               <Card.Body>
-                <Form onSubmit={handleSubmit} noValidate>
+                <Form onSubmit={handleSubmit} onReset={handleReset} noValidate>
                   {formError && <Alert variant="warning" className="rounded-0">{formError}</Alert>}
 
                   <Form.Group className="mb-3">
@@ -150,11 +166,12 @@ const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
                       Spot Name <span className={styles.required}>*</span>
                     </Form.Label>
                     <input
-                      ref={nameRef}
                       type="text"
                       name="name"
                       placeholder="e.g., Hamilton Quiet Zone"
                       className={`form-control rounded-0 ${errors.name ? 'is-invalid' : ''}`}
+                      aria-invalid={errors.name ? true : undefined}
+                      onChange={() => clearError('name')}
                       required
                     />
                     {errors.name && <div className="invalid-feedback d-block">{errors.name}</div>}
@@ -175,19 +192,21 @@ const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
                       Location <span className={styles.required}>*</span>
                     </Form.Label>
                     <input
-                      ref={locationRef}
                       type="text"
                       name="location"
                       placeholder="e.g., Hamilton Library 3rd Floor"
-                      className={`form-control rounded-0 ${errors.location ? styles.inputError : ''}`}
+                      className={`form-control rounded-0 ${errors.location ? 'is-invalid' : ''}`}
                       aria-invalid={errors.location ? true : undefined}
                       onChange={() => clearError('location')}
+                      required
                     />
-                    {errors.location && <span className={styles.fieldError}>{errors.location}</span>}
+                    {errors.location && <div className="invalid-feedback d-block">{errors.location}</div>}
                   </Form.Group>
 
                   <Form.Group className="mb-3" data-field="coords">
-                    <Form.Label className="fw-semibold">Map Location *</Form.Label>
+                    <Form.Label className="fw-semibold">
+                      Map Location <span className={styles.required}>*</span>
+                    </Form.Label>
                     <div className={errors.coords ? 'is-invalid' : undefined}>
                       <LocationPickerWrapper value={coords} onChange={handlePick} />
                     </div>
@@ -198,8 +217,17 @@ const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
                   </Form.Group>
 
                   <Form.Group className="mb-3">
-                    <Form.Label className="fw-semibold">Coverage *</Form.Label>
-                    <Form.Select name="coverage" className={`rounded-0 ${errors.coverage ? 'is-invalid' : ''}`} required defaultValue="">
+                    <Form.Label className="fw-semibold">
+                      Coverage <span className={styles.required}>*</span>
+                    </Form.Label>
+                    <Form.Select
+                      name="coverage"
+                      className={`rounded-0 ${errors.coverage ? 'is-invalid' : ''}`}
+                      aria-invalid={errors.coverage ? true : undefined}
+                      onChange={() => clearError('coverage')}
+                      required
+                      defaultValue=""
+                    >
                       <option value="">Select coverage type...</option>
                       {COVERAGE_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -261,12 +289,12 @@ const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
                       Noise Level <span className={styles.required}>*</span>
                     </Form.Label>
                     <Form.Select
-                      ref={noiseRef}
                       name="noiselvl"
                       defaultValue=""
-                      className={`rounded-0 ${errors.noiselvl ? styles.inputError : ''}`}
+                      className={`rounded-0 ${errors.noiselvl ? 'is-invalid' : ''}`}
                       aria-invalid={errors.noiselvl ? true : undefined}
                       onChange={() => clearError('noiselvl')}
+                      required
                     >
                       <option value="">Select noise level...</option>
                       <option value={1}>1 - Whisper (leaves rustling, AC hum)</option>
@@ -275,7 +303,7 @@ const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
                       <option value={4}>4 - Loud (busy cafe, group chatter)</option>
                       <option value={5}>5 - Very Loud (construction, lawnmower)</option>
                     </Form.Select>
-                    {errors.noiselvl && <span className={styles.fieldError}>{errors.noiselvl}</span>}
+                    {errors.noiselvl && <div className="invalid-feedback d-block">{errors.noiselvl}</div>}
                   </Form.Group>
 
                   <Form.Group className="mb-3">
@@ -285,8 +313,11 @@ const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
                       name="images"
                       accept="image/jpeg,image/png,image/webp,image/gif"
                       multiple
-                      className="form-control rounded-0"
+                      className={`form-control rounded-0 ${errors.images ? 'is-invalid' : ''}`}
+                      aria-invalid={errors.images ? true : undefined}
+                      onChange={() => clearError('images')}
                     />
+                    {errors.images && <div className="invalid-feedback d-block">{errors.images}</div>}
                     <Form.Text>Upload up to 5 JPEG, PNG, WebP, or GIF images (4 MB each).</Form.Text>
                   </Form.Group>
 
@@ -303,12 +334,12 @@ const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
                   <Form.Group className="form-group">
                     <Row className="pt-3">
                       <Col>
-                        <Button type="submit" className={`rounded-0 w-100 ${styles.submitBtn}`}>
-                          Submit
+                        <Button type="submit" className={`rounded-0 w-100 ${styles.submitBtn}`} disabled={submitting}>
+                          {submitting ? 'Submitting...' : 'Submit'}
                         </Button>
                       </Col>
                       <Col>
-                        <Button type="reset" className={`rounded-0 w-100 ${styles.resetBtn}`} onClick={() => { setErrors({}); setFormError(''); setCoords(initialCoords); }}>
+                        <Button type="reset" className={`rounded-0 w-100 ${styles.resetBtn}`} disabled={submitting}>
                           Reset
                         </Button>
                       </Col>

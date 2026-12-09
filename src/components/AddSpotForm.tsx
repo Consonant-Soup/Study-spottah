@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { Button, Card, Col, Container, Form, Row } from 'react-bootstrap';
+import React, { useState } from 'react';
+import { Alert, Button, Card, Col, Container, Form, Row } from 'react-bootstrap';
 import swal from 'sweetalert';
 import { addSpots } from '@/lib/dbActions';
 import styles from './AddSpotForm.module.css';
@@ -22,10 +22,10 @@ const REQUIRED_AMENITIES = [
 const OPTIONAL_AMENITIES = [
   { name: 'ac', label: 'Has AC?' },
   { name: 'printer', label: 'Has Printer?' },
-  { name: 'computers', label: 'Has Computer Access?' },
-  { name: 'whiteboard', label: 'Has White Board?' },
-  { name: 'projector', label: 'Has Projector w/ HDMI?' },
-  { name: 'chalkboard', label: 'Has Chalk Board?' },
+  { name: 'computers', label: 'Has Computers?' },
+  { name: 'whiteboard', label: 'Has Whiteboard?' },
+  { name: 'projector', label: 'Has Projector?' },
+  { name: 'chalkboard', label: 'Has Chalkboard?' },
   { name: 'windows', label: 'Has Windows?' },
   { name: 'tutors', label: 'Has TAs?' },
   { name: 'freePaper', label: 'Has Free Paper?' },
@@ -41,55 +41,71 @@ const ADJACENCY_FIELDS = [
   { name: 'nearShuttle', label: 'Near the Rainbow Shuttle?' },
 ] as const;
 
+type FieldErrors = {
+  name?: string;
+  coverage?: string;
+};
+
 const AddSpotForm: React.FC = () => {
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState('');
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
     const data = new FormData(form);
+    const nextErrors: FieldErrors = {};
 
-    const name = data.get('name') as string;
-    if (!name?.trim()) {
-      swal('Missing Info', 'Spot name is required.', 'warning');
+    const name = (data.get('name') as string | null)?.trim() ?? '';
+    if (!name) nextErrors.name = 'Spot name is required.';
+
+    const coverage = (data.get('coverage') as string | null) ?? '';
+    if (!coverage) nextErrors.coverage = 'Coverage is required.';
+
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      setFormError('Please fill in the required fields highlighted below before submitting.');
+      form.querySelector('.is-invalid')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
 
-    const coverage = data.get('coverage') as string;
-    if (!coverage) {
-      swal('Missing Info', 'Coverage type is required.', 'warning');
-      return;
-    }
+    setFormError('');
 
     const getField = (key: string) => (data.get(key) as string) || 'unknown';
 
-    await addSpots({
-      name: name.trim(),
-      description: (data.get('description') as string)?.trim() || undefined,
-      location: (data.get('location') as string)?.trim() || undefined,
-      coverage,
-      outlets: getField('outlets'),
-      foodAllowed: getField('foodAllowed'),
-      microwave: getField('microwave'),
-      groupstudy: getField('groupstudy'),
-      ac: getField('ac'),
-      printer: getField('printer'),
-      computers: getField('computers'),
-      whiteboard: getField('whiteboard'),
-      projector: getField('projector'),
-      chalkboard: getField('chalkboard'),
-      windows: getField('windows'),
-      tutors: getField('tutors'),
-      freePaper: getField('freePaper'),
-      largeFormatPrinter: getField('largeFormatPrinter'),
-      nearBathroom: getField('nearBathroom'),
-      nearWaterFountain: getField('nearWaterFountain'),
-      nearVendingMachine: getField('nearVendingMachine'),
-      nearFoodStore: getField('nearFoodStore'),
-      nearBusStop: getField('nearBusStop'),
-      nearShuttle: getField('nearShuttle'),
-      noiselvl: Number(data.get('noiselvl')) || 1,
-      imageUrl: (data.get('imageUrl') as string)?.trim() || undefined,
-      comments: (data.get('comments') as string)?.trim() || undefined,
-    });
+    try {
+      await addSpots({
+        name,
+        description: (data.get('description') as string)?.trim() || undefined,
+        location: (data.get('location') as string)?.trim() || undefined,
+        coverage,
+        outlets: getField('outlets'),
+        foodAllowed: getField('foodAllowed'),
+        microwave: getField('microwave'),
+        groupstudy: getField('groupstudy'),
+        ac: getField('ac'),
+        printer: getField('printer'),
+        computers: getField('computers'),
+        whiteboard: getField('whiteboard'),
+        projector: getField('projector'),
+        chalkboard: getField('chalkboard'),
+        windows: getField('windows'),
+        tutors: getField('tutors'),
+        freePaper: getField('freePaper'),
+        largeFormatPrinter: getField('largeFormatPrinter'),
+        nearBathroom: getField('nearBathroom'),
+        nearWaterFountain: getField('nearWaterFountain'),
+        nearVendingMachine: getField('nearVendingMachine'),
+        nearFoodStore: getField('nearFoodStore'),
+        nearBusStop: getField('nearBusStop'),
+        nearShuttle: getField('nearShuttle'),
+        noiselvl: Number(data.get('noiselvl')) || 1,
+        imageUrl: (data.get('imageUrl') as string)?.trim() || undefined,
+        comments: (data.get('comments') as string)?.trim() || undefined,
+      });
+    } catch {
+      swal('Something went wrong', 'Your spot could not be submitted. Please try again.', 'error');
+    }
   };
 
   return (
@@ -108,20 +124,21 @@ const AddSpotForm: React.FC = () => {
               </Card.Header>
 
               <Card.Body>
-                <Form onSubmit={handleSubmit}>
-                  {/* Name (required) */}
+                <Form onSubmit={handleSubmit} noValidate>
+                  {formError && <Alert variant="warning" className="rounded-0">{formError}</Alert>}
+
                   <Form.Group className="mb-3">
                     <Form.Label className="fw-semibold">Spot Name *</Form.Label>
                     <input
                       type="text"
                       name="name"
                       placeholder="e.g., Hamilton Quiet Zone"
-                      className="form-control rounded-0"
+                      className={`form-control rounded-0 ${errors.name ? 'is-invalid' : ''}`}
                       required
                     />
+                    {errors.name && <div className="invalid-feedback d-block">{errors.name}</div>}
                   </Form.Group>
 
-                  {/* Description */}
                   <Form.Group className="mb-3">
                     <Form.Label className="fw-semibold">Description</Form.Label>
                     <textarea
@@ -132,7 +149,6 @@ const AddSpotForm: React.FC = () => {
                     />
                   </Form.Group>
 
-                  {/* Location */}
                   <Form.Group className="mb-3">
                     <Form.Label className="fw-semibold">Location</Form.Label>
                     <input
@@ -143,18 +159,17 @@ const AddSpotForm: React.FC = () => {
                     />
                   </Form.Group>
 
-                  {/* Coverage (required) */}
                   <Form.Group className="mb-3">
                     <Form.Label className="fw-semibold">Coverage *</Form.Label>
-                    <Form.Select name="coverage" className="rounded-0" required>
+                    <Form.Select name="coverage" className={`rounded-0 ${errors.coverage ? 'is-invalid' : ''}`} required defaultValue="">
                       <option value="">Select coverage type...</option>
                       {COVERAGE_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>{opt.label}</option>
                       ))}
                     </Form.Select>
+                    {errors.coverage && <div className="invalid-feedback d-block">{errors.coverage}</div>}
                   </Form.Group>
 
-                  {/* Required Amenities */}
                   <h6 className="fw-bold mt-4 mb-3">Required Amenities</h6>
                   <Row>
                     {REQUIRED_AMENITIES.map((field) => (
@@ -171,7 +186,6 @@ const AddSpotForm: React.FC = () => {
                     ))}
                   </Row>
 
-                  {/* Optional Amenities */}
                   <h6 className="fw-bold mt-4 mb-3">Optional Amenities</h6>
                   <Row>
                     {OPTIONAL_AMENITIES.map((field) => (
@@ -188,7 +202,6 @@ const AddSpotForm: React.FC = () => {
                     ))}
                   </Row>
 
-                  {/* Adjacency */}
                   <h6 className="fw-bold mt-4 mb-3">Nearby</h6>
                   <Row>
                     {ADJACENCY_FIELDS.map((field) => (
@@ -205,7 +218,6 @@ const AddSpotForm: React.FC = () => {
                     ))}
                   </Row>
 
-                  {/* Noise Level */}
                   <Form.Group className="mb-3">
                     <Form.Label className="fw-semibold">Noise Level *</Form.Label>
                     <Form.Select name="noiselvl" defaultValue={1} className="rounded-0">
@@ -217,7 +229,6 @@ const AddSpotForm: React.FC = () => {
                     </Form.Select>
                   </Form.Group>
 
-                  {/* Image URL */}
                   <Form.Group className="mb-3">
                     <Form.Label className="fw-semibold">Image URL</Form.Label>
                     <input
@@ -228,7 +239,6 @@ const AddSpotForm: React.FC = () => {
                     />
                   </Form.Group>
 
-                  {/* Comments */}
                   <Form.Group className="mb-3">
                     <Form.Label className="fw-semibold">Comments / Notes</Form.Label>
                     <textarea
@@ -239,7 +249,6 @@ const AddSpotForm: React.FC = () => {
                     />
                   </Form.Group>
 
-                  {/* Submit & Reset */}
                   <Form.Group className="form-group">
                     <Row className="pt-3">
                       <Col>
@@ -248,7 +257,7 @@ const AddSpotForm: React.FC = () => {
                         </Button>
                       </Col>
                       <Col>
-                        <Button type="reset" className={`rounded-0 w-100 ${styles.resetBtn}`}>
+                        <Button type="reset" className={`rounded-0 w-100 ${styles.resetBtn}`} onClick={() => { setErrors({}); setFormError(''); }}>
                           Reset
                         </Button>
                       </Col>

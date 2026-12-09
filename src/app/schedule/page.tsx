@@ -15,11 +15,21 @@ type ScheduleMeetingRow = {
   status: 'scheduled' | 'cancelled';
   response: 'pending' | 'accepted' | 'declined';
   isConvener: boolean;
+  isPublic: boolean;
   otherParticipants: {
     response: 'pending' | 'accepted' | 'declined';
     name: string;
     username: string | null;
   }[];
+};
+
+type PublicMeetingRow = {
+  id: number;
+  spotLocation: string;
+  startAt: Date;
+  endAt: Date;
+  timeZone: string;
+  convenerName: string;
 };
 
 const SchedulePage = async () => {
@@ -36,18 +46,19 @@ const SchedulePage = async () => {
   const profile = await findProfileByEmail(email);
   if (!profile) redirect('/profile');
 
-  const [approvedSpots, rows] = await Promise.all([
+  const [approvedSpots, rows, publicRows] = await Promise.all([
     getApprovedSpots(),
     prisma.$queryRaw<ScheduleMeetingRow[]>`
       SELECT
         meeting."id",
-        spot."location" AS "spotLocation",
+        COALESCE(spot."location", spot."name") AS "spotLocation",
         meeting."startAt",
         meeting."endAt",
         meeting."timeZone",
         meeting."status",
         viewer."response" AS "response",
         meeting."convenerProfileId" = ${profile.id} AS "isConvener",
+        meeting."isPublic" AS "isPublic",
         COALESCE(
           JSON_AGG(
             JSON_BUILD_OBJECT(
@@ -67,8 +78,29 @@ const SchedulePage = async () => {
       JOIN "Spot" AS spot ON spot."id" = meeting."spotId"
       WHERE meeting."status" = 'scheduled'::"MeetingStatus"
         AND meeting."endAt" > NOW()
-      GROUP BY meeting."id", spot."location", viewer."response"
+      GROUP BY meeting."id", spot."location", spot."name", viewer."response"
       ORDER BY meeting."startAt" ASC
+    `,
+    prisma.$queryRaw<PublicMeetingRow[]>`
+      SELECT
+        meeting."id",
+        COALESCE(spot."location", spot."name") AS "spotLocation",
+        meeting."startAt",
+        meeting."endAt",
+        meeting."timeZone",
+        CONCAT(convener."firstName", ' ', convener."lastName") AS "convenerName"
+      FROM "Meeting" AS meeting
+      JOIN "Spot" AS spot ON spot."id" = meeting."spotId"
+      JOIN "Profile" AS convener ON convener."id" = meeting."convenerProfileId"
+      WHERE meeting."status" = 'scheduled'::"MeetingStatus"
+        AND meeting."isPublic" = true
+        AND meeting."endAt" > NOW()
+        AND NOT EXISTS (
+          SELECT 1 FROM "MeetingParticipant" AS viewer
+          WHERE viewer."meetingId" = meeting."id" AND viewer."profileId" = ${profile.id}
+        )
+      ORDER BY meeting."startAt" ASC
+      LIMIT 12
     `,
   ]);
 
@@ -78,7 +110,13 @@ const SchedulePage = async () => {
     endAt: meeting.endAt.toISOString(),
   }));
 
-  return <SchedulePageContent spots={approvedSpots} meetings={meetings} />;
+  const publicMeetings = publicRows.map((meeting) => ({
+    ...meeting,
+    startAt: meeting.startAt.toISOString(),
+    endAt: meeting.endAt.toISOString(),
+  }));
+
+  return <SchedulePageContent spots={approvedSpots} meetings={meetings} publicMeetings={publicMeetings} />;
 };
 
 export default SchedulePage;

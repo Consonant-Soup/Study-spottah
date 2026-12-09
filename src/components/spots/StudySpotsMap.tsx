@@ -1,11 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Spot } from '@prisma/client';
-import { getSpotTags, getNoiseNumber, toSlug } from './spotHelpers';
+import { getNoiseNumber, getSpotTags, toSlug } from './spotHelpers';
 import styles from './StudySpotsMap.module.css';
 
 type StudySpotsMapProps = {
@@ -19,10 +19,11 @@ const DEFAULT_ZOOM = 16;
 
 function createSpotIcon(): L.DivIcon {
   return L.divIcon({
-    className: styles.markerIcon,
-    iconSize: [27, 27],
-    iconAnchor: [13, 13],
-    popupAnchor: [0, -16],
+    className: 'study-spot-marker',
+    html: '<div class="study-spot-pin"></div>',
+    iconSize: [18, 24],
+    iconAnchor: [9, 24],
+    popupAnchor: [0, -22],
   });
 }
 
@@ -55,10 +56,31 @@ export default function StudySpotsMap({
   zoom = DEFAULT_ZOOM,
 }: StudySpotsMapProps) {
   const spotIcon = createSpotIcon();
-  const mappableSpots = spots.filter((s) => s.lat != null && s.lng != null);
+  const mappableSpots = spots.filter((spot) => spot.lat != null && spot.lng != null && Number.isFinite(spot.lat) && Number.isFinite(spot.lng));
 
   return (
     <div className={styles.mapContainer}>
+      <style jsx global>{`
+        .study-spot-pin {
+          width: 18px;
+          height: 18px;
+          background: #91a8eb;
+          border: 2px solid #000;
+          transform: rotate(45deg);
+          box-shadow: 2px 2px 0 #000;
+          position: relative;
+        }
+        .study-spot-pin::after {
+          content: '';
+          position: absolute;
+          width: 6px;
+          height: 6px;
+          border-radius: 999px;
+          background: #fff;
+          top: 4px;
+          left: 4px;
+        }
+      `}</style>
       <MapContainer
         center={center}
         zoom={zoom}

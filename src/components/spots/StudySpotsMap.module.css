@@ -71,3 +71,42 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* Main popup action, e.g. "Schedule here" or "Suggest a spot here". */
+.popupAction {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px 10px;
+  border: 2px solid #000;
+  border-radius: 0;
+  background: #91a8eb;
+  box-shadow: 2px 2px 0 #000;
+  color: #000 !important;
+  font-size: 12px;
+  font-weight: 900;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.popupAction:hover,
+.popupAction:focus-visible {
+  background: #8eb3eb;
+  color: #000;
+}
+
+.popupCancel {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #000;
+  font-size: 11px;
+  font-weight: 900;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}

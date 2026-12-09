@@ -132,7 +132,7 @@ export default function TransitPage() {
             <span><i className={styles.shuttleChip}/> Rainbow marker</span>
             <span><i className={styles.vehicleChip}/> GPS bus position (when provided)</span>
           </div>
-          <p className={styles.mapWarning}>Bus stop pins use published OTS coordinates. Shuttle stop pins are manually aligned closer to campus pickup areas, but you should still check the posted sign before boarding.</p>
+          <p className={styles.mapWarning}>Bus stop pins use published OTS coordinates, drawn on the curb lane of the street. Shuttle stop pins are approximate: they sit on the road next to each stop&apos;s landmark building, so check the posted sign before boarding.</p>
           {stopsStatus === 'error' && <p className={styles.warning}>Honolulu&apos;s bus-stop coordinate service is unavailable. Shuttle landmarks remain visible, and you can still select an official HEA bus-stop ID from the directory below to get arrivals.</p>}
         </div>
         <aside className={styles.aside}>

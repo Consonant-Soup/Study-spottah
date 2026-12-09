@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import { prisma } from './prisma';
 import { revalidatePath } from 'next/cache';
 import { auth } from './auth';
+import { isValidLatLng } from './coordinates';
 
 /**
  * Adds a new stuff to the database.
@@ -98,6 +99,9 @@ export async function addSpots(spot: {
 }) {
   const session = await auth();
   if (!session?.user?.email) throw new Error('Sign in to submit a study spot.');
+  // The form requires a map pin, but never trust the client: an admin cannot
+  // approve a spot without valid coordinates, so reject bad ones here too.
+  if (!isValidLatLng(spot.lat, spot.lng)) throw new Error('Pick the spot location on the map.');
   const mappedNoise = noiseLevelMap[spot.noiselvl] ?? NoiseLevel.LEVEL_1;
 
   await prisma.spot.create({

@@ -1,6 +1,6 @@
 'use server';
 
-import { MeetingResponse } from '@prisma/client';
+import { MeetingResponse, SpotStatus } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
@@ -138,8 +138,13 @@ export async function createScheduledMeeting(input: {
     return { error: 'The selected time zone is invalid. Please reload and try again.' };
   }
 
-  const spot = await prisma.spot.findUnique({ where: { id: input.spotId } });
-  if (!spot) return { error: 'That study spot is no longer available.' };
+  // Re-check on the server: the client could send any spot ID, including one
+  // that is still pending or was rejected by an admin.
+  const spot = await prisma.spot.findFirst({
+    where: { id: input.spotId, status: SpotStatus.APPROVED },
+    select: { id: true },
+  });
+  if (!spot) return { error: 'That study spot is not available for scheduling.' };
 
   await prisma.meeting.create({
     data: {

@@ -1,11 +1,9 @@
 'use client';
 
-import { useState, type MouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Col, Container, Row } from 'react-bootstrap';
 import type { Spot } from '@prisma/client';
 import SpotsSection from '@/components/spots/SpotsSection';
-import { toSlug } from '@/components/spots/spotHelpers';
 import type { PublicScheduleMeeting, ScheduleMeeting } from '@/components/ScheduleInvitesPanel';
 import ScheduleInvitesPanel from '@/components/ScheduleInvitesPanel';
 import styles from './page.module.css';
@@ -18,32 +16,9 @@ type SchedulePageContentProps = {
 
 const SchedulePageContent = ({ spots, meetings, publicMeetings }: SchedulePageContentProps) => {
   const router = useRouter();
-  const [spotError, setSpotError] = useState('');
 
-  const handleSpotSelect = (spotName: string) => {
-    const spot = spots.find((entry) => entry.name === spotName);
-    if (!spot) {
-      setSpotError('This spot is not in the database yet. Choose another spot.');
-      return;
-    }
-
-    setSpotError('');
-    router.push(`/schedule/calendar?spot=${spot.id}`);
-  };
-
-  const handleMapSpotSelect = (event: MouseEvent<HTMLDivElement>) => {
-    if (!(event.target instanceof Element)) return;
-
-    const link = event.target.closest<HTMLAnchorElement>(
-      '.leaflet-popup-content a[href^="/spots/"]',
-    );
-    if (!link) return;
-
-    const spot = spots.find((entry) => link.pathname === `/spots/${toSlug(entry.name)}`);
-    if (!spot) return;
-
-    event.preventDefault();
-    setSpotError('');
+  // Used by both the map popup's "Schedule here" button and the list view.
+  const handleSpotSelect = (spot: Spot) => {
     router.push(`/schedule/calendar?spot=${spot.id}`);
   };
 
@@ -69,12 +44,20 @@ const SchedulePageContent = ({ spots, meetings, publicMeetings }: SchedulePageCo
                 </div>
               </div>
               <p className={styles.sectionIntro}>
-                Open a map pin and click its spot link to schedule there, or switch to list view to choose by name.
+                Click a map pin and press <strong>Schedule here</strong>, or switch to list view to choose by name.
               </p>
-              {spotError && <p className={styles.sectionIntro} role="alert">{spotError}</p>}
-              <div onClickCapture={handleMapSpotSelect}>
-                <SpotsSection spots={spots} onSpotSelect={handleSpotSelect} />
-              </div>
+              {spots.length === 0 && (
+                <p className={styles.sectionIntro} role="status">
+                  No study spots have been approved yet, so the map is empty. Suggest one below, and it will
+                  appear once an admin approves it.
+                </p>
+              )}
+              <SpotsSection
+                spots={spots}
+                onSpotSelect={handleSpotSelect}
+                selectLabel="Schedule here"
+                allowSuggest
+              />
             </section>
           </Col>
           <Col lg={5}>

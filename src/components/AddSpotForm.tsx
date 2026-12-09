@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Alert, Button, Card, Col, Container, Form, Row } from 'react-bootstrap';
 import swal from 'sweetalert';
 import { addSpots } from '@/lib/dbActions';
+import LocationPickerWrapper, { type LatLng } from '@/components/spots/LocationPickerWrapper';
 import styles from './AddSpotForm.module.css';
 
 const COVERAGE_OPTIONS = [
@@ -43,12 +44,25 @@ const ADJACENCY_FIELDS = [
 
 type FieldErrors = {
   name?: string;
+  coords?: string;
   coverage?: string;
 };
 
-const AddSpotForm: React.FC = () => {
+type AddSpotFormProps = {
+  /** Pin location passed in when the student clicked the study-spot map. */
+  initialCoords?: LatLng | null;
+};
+
+const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
+  // Admins can only approve a spot that has a location, so a pin is required.
+  const [coords, setCoords] = useState<LatLng | null>(initialCoords);
+
+  const handlePick = (value: LatLng) => {
+    setCoords(value);
+    setErrors((prev) => ({ ...prev, coords: undefined }));
+  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -59,11 +73,13 @@ const AddSpotForm: React.FC = () => {
     const name = (data.get('name') as string | null)?.trim() ?? '';
     if (!name) nextErrors.name = 'Spot name is required.';
 
+    if (!coords) nextErrors.coords = 'Click the map to pin where this spot is.';
+
     const coverage = (data.get('coverage') as string | null) ?? '';
     if (!coverage) nextErrors.coverage = 'Coverage is required.';
 
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) {
+    if (Object.keys(nextErrors).length > 0 || !coords) {
       setFormError('Please fill in the required fields highlighted below before submitting.');
       form.querySelector('.is-invalid')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
@@ -78,6 +94,8 @@ const AddSpotForm: React.FC = () => {
         name,
         description: (data.get('description') as string)?.trim() || undefined,
         location: (data.get('location') as string)?.trim() || undefined,
+        lat: coords.lat,
+        lng: coords.lng,
         coverage,
         outlets: getField('outlets'),
         foodAllowed: getField('foodAllowed'),
@@ -157,6 +175,17 @@ const AddSpotForm: React.FC = () => {
                       placeholder="e.g., Hamilton Library 3rd Floor"
                       className="form-control rounded-0"
                     />
+                  </Form.Group>
+
+                  <Form.Group className="mb-3" data-field="coords">
+                    <Form.Label className="fw-semibold">Map Location *</Form.Label>
+                    <div className={errors.coords ? 'is-invalid' : undefined}>
+                      <LocationPickerWrapper value={coords} onChange={handlePick} />
+                    </div>
+                    {errors.coords && <div className="invalid-feedback d-block">{errors.coords}</div>}
+                    <Form.Text className="d-block mt-1">
+                      Your spot stays pending until an admin reviews and approves it.
+                    </Form.Text>
                   </Form.Group>
 
                   <Form.Group className="mb-3">
@@ -257,7 +286,7 @@ const AddSpotForm: React.FC = () => {
                         </Button>
                       </Col>
                       <Col>
-                        <Button type="reset" className={`rounded-0 w-100 ${styles.resetBtn}`} onClick={() => { setErrors({}); setFormError(''); }}>
+                        <Button type="reset" className={`rounded-0 w-100 ${styles.resetBtn}`} onClick={() => { setErrors({}); setFormError(''); setCoords(initialCoords); }}>
                           Reset
                         </Button>
                       </Col>

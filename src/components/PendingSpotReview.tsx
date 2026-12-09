@@ -57,6 +57,8 @@ export default function PendingSpotReview({ spot, mode }: { spot: Spot; mode: Mo
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const approved = mode === 'approved';
+  // Pending rows start expanded so admins see what needs review.
+  const [open, setOpen] = useState(mode === 'pending');
 
   // Latitude/longitude are kept as strings so the fields stay submittable even
   // mid-edit; the map and the number inputs both write to these.
@@ -128,7 +130,7 @@ export default function PendingSpotReview({ spot, mode }: { spot: Spot; mode: Mo
   };
 
   return (
-    <details className={styles.card} open={mode === 'pending'}>
+    <details className={styles.card} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className={styles.summary}>
         <div className={styles.rowCell}>
           <span className={styles.headerLabel}>Spot name</span>
@@ -238,13 +240,39 @@ export default function PendingSpotReview({ spot, mode }: { spot: Spot; mode: Mo
           <label className={styles.full}>Location (building, floor, landmark)
             <input name="location" defaultValue={spot.location ?? ''} />
           </label>
+          {/* Only mount the map while the row is open: Leaflet can't size itself inside a closed <details>. */}
+          {open && (
+            <div className={styles.full}>
+              <LocationPickerWrapper value={pickerValue} onChange={handlePick} />
+            </div>
+          )}
           <label>Latitude {approved ? '*' : '(required for approval)'}
-            <input name="lat" type="number" required={approved} step="any" min={-90} max={90} defaultValue={spot.lat ?? ''} placeholder="21.2984" />
+            <input
+              name="lat"
+              type="number"
+              required={approved}
+              step="any"
+              min={-90}
+              max={90}
+              value={latStr}
+              onChange={(e) => setLatStr(e.target.value)}
+              placeholder="21.2984"
+            />
           </label>
           <label>Longitude {approved ? '*' : '(required for approval)'}
-            <input name="lng" type="number" required={approved} step="any" min={-180} max={180} defaultValue={spot.lng ?? ''} placeholder="-157.8180" />
+            <input
+              name="lng"
+              type="number"
+              required={approved}
+              step="any"
+              min={-180}
+              max={180}
+              value={lngStr}
+              onChange={(e) => setLngStr(e.target.value)}
+              placeholder="-157.8180"
+            />
           </label>
-          <p className={styles.hint}>Verify the exact coordinates of this study spot before publishing or moving its map pin.</p>
+          <p className={styles.hint}>Click the map to drop or move the pin, or type exact coordinates. Verify them before publishing.</p>
           <label>Coverage *
             <select name="coverage" defaultValue={spot.coverage} required>
               <option value="INDOOR">Indoor</option>

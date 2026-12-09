@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import { prisma } from './prisma';
 import { revalidatePath } from 'next/cache';
 import { auth } from './auth';
+import { isValidLatLng } from './coordinates';
 
 /**
  * Adds a new stuff to the database.
@@ -65,73 +66,54 @@ function toCoverage(value: string): Coverage {
   return Coverage.INDOOR;
 }
 
-export async function addSpots(spot: {
-  name: string;
-  description?: string;
-  location?: string;
-  lat?: number;
-  lng?: number;
-  coverage: string;
-  outlets: string;
-  foodAllowed: string;
-  microwave: string;
-  groupstudy: string;
-  ac: string;
-  printer: string;
-  computers: string;
-  whiteboard: string;
-  projector: string;
-  chalkboard: string;
-  windows: string;
-  tutors: string;
-  freePaper: string;
-  largeFormatPrinter: string;
-  nearBathroom: string;
-  nearWaterFountain: string;
-  nearVendingMachine: string;
-  nearFoodStore: string;
-  nearBusStop: string;
-  nearShuttle: string;
-  noiselvl: number;
-  imageUrl?: string;
-  comments?: string;
-}) {
+const MAX_SPOT_IMAGES = 5;
+const MAX_SPOT_IMAGE_SIZE = 4 * 1024 * 1024;
+const MAX_SPOT_IMAGES_SIZE = 20 * 1024 * 1024;
+const ALLOWED_SPOT_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+
+export async function addSpots(data: FormData) {
   const session = await auth();
   if (!session?.user?.email) throw new Error('Sign in to submit a study spot.');
+  // The form requires a map pin, but never trust the client: an admin cannot
+  // approve a spot without valid coordinates, so reject bad ones here too.
+  if (!isValidLatLng(spot.lat, spot.lng)) throw new Error('Pick the spot location on the map.');
   const mappedNoise = noiseLevelMap[spot.noiselvl] ?? NoiseLevel.LEVEL_1;
 
   await prisma.spot.create({
     data: {
       status: SpotStatus.PENDING,
-      name: spot.name,
-      description: spot.description || null,
-      location: spot.location || null,
-      lat: spot.lat ?? null,
-      lng: spot.lng ?? null,
-      coverage: toCoverage(spot.coverage),
-      outlets: toYesNoUnknown(spot.outlets),
-      foodAllowed: toYesNoUnknown(spot.foodAllowed),
-      microwave: toYesNoUnknown(spot.microwave),
-      groupstudy: toYesNoUnknown(spot.groupstudy),
-      ac: toYesNoUnknown(spot.ac),
-      printer: toYesNoUnknown(spot.printer),
-      computers: toYesNoUnknown(spot.computers),
-      whiteboard: toYesNoUnknown(spot.whiteboard),
-      projector: toYesNoUnknown(spot.projector),
-      chalkboard: toYesNoUnknown(spot.chalkboard),
-      windows: toYesNoUnknown(spot.windows),
-      tutors: toYesNoUnknown(spot.tutors),
-      freePaper: toYesNoUnknown(spot.freePaper),
-      largeFormatPrinter: toYesNoUnknown(spot.largeFormatPrinter),
-      nearBathroom: toYesNoUnknown(spot.nearBathroom),
-      nearWaterFountain: toYesNoUnknown(spot.nearWaterFountain),
-      nearVendingMachine: toYesNoUnknown(spot.nearVendingMachine),
-      nearFoodStore: toYesNoUnknown(spot.nearFoodStore),
-      nearBusStop: toYesNoUnknown(spot.nearBusStop),
-      nearShuttle: toYesNoUnknown(spot.nearShuttle),
+      name,
+      description: getText('description') || null,
+      location: getText('location') || null,
+      coverage: toCoverage(getText('coverage')),
+      outlets: toYesNoUnknown(getText('outlets')),
+      foodAllowed: toYesNoUnknown(getText('foodAllowed')),
+      microwave: toYesNoUnknown(getText('microwave')),
+      groupstudy: toYesNoUnknown(getText('groupstudy')),
+      ac: toYesNoUnknown(getText('ac')),
+      printer: toYesNoUnknown(getText('printer')),
+      computers: toYesNoUnknown(getText('computers')),
+      whiteboard: toYesNoUnknown(getText('whiteboard')),
+      projector: toYesNoUnknown(getText('projector')),
+      chalkboard: toYesNoUnknown(getText('chalkboard')),
+      windows: toYesNoUnknown(getText('windows')),
+      tutors: toYesNoUnknown(getText('tutors')),
+      freePaper: toYesNoUnknown(getText('freePaper')),
+      largeFormatPrinter: toYesNoUnknown(getText('largeFormatPrinter')),
+      nearBathroom: toYesNoUnknown(getText('nearBathroom')),
+      nearWaterFountain: toYesNoUnknown(getText('nearWaterFountain')),
+      nearVendingMachine: toYesNoUnknown(getText('nearVendingMachine')),
+      nearFoodStore: toYesNoUnknown(getText('nearFoodStore')),
+      nearBusStop: toYesNoUnknown(getText('nearBusStop')),
+      nearShuttle: toYesNoUnknown(getText('nearShuttle')),
       noiselvl: mappedNoise,
-      imageUrl: spot.imageUrl || null,
-      comments: spot.comments || null,
+      comments: getText('comments') || null,
+      images: {
+        create: await Promise.all(uploadedImages.map(async (image) => ({
+          mimeType: image.type,
+          data: Buffer.from(await image.arrayBuffer()),
+        }))),
+      },
     },
   });
   redirect('/spots/submitted');

@@ -139,6 +139,18 @@ model Spot {
   meetings Meeting[]
   spotComments SpotComment[]
   editRequests SpotEditRequest[]
+  images       SpotImage[]
+}
+
+model SpotImage {
+  id        Int      @id @default(autoincrement())
+  spotId    Int
+  mimeType  String
+  data      Bytes
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  spot      Spot     @relation(fields: [spotId], references: [id], onDelete: Cascade)
+
+  @@index([spotId, id])
 }
 
 model SpotComment {
@@ -189,6 +201,7 @@ model Meeting {
   startAt            DateTime            @db.Timestamptz(3)
   endAt              DateTime            @db.Timestamptz(3)
   timeZone           String
+  isPublic           Boolean             @default(false)
   status             MeetingStatus       @default(scheduled)
   createdAt          DateTime            @default(now()) @db.Timestamptz(3)
   spot               Spot                @relation(fields: [spotId], references: [id], onDelete: Restrict)

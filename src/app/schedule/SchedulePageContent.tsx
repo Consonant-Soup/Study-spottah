@@ -1,48 +1,24 @@
 'use client';
 
-import { useState, type MouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Col, Container, Row } from 'react-bootstrap';
 import type { Spot } from '@prisma/client';
 import SpotsSection from '@/components/spots/SpotsSection';
-import { toSlug } from '@/components/spots/spotHelpers';
-import type { ScheduleMeeting } from '@/components/ScheduleInvitesPanel';
+import type { PublicScheduleMeeting, ScheduleMeeting } from '@/components/ScheduleInvitesPanel';
 import ScheduleInvitesPanel from '@/components/ScheduleInvitesPanel';
 import styles from './page.module.css';
 
 type SchedulePageContentProps = {
   spots: Spot[];
   meetings: ScheduleMeeting[];
+  publicMeetings: PublicScheduleMeeting[];
 };
 
-const SchedulePageContent = ({ spots, meetings }: SchedulePageContentProps) => {
+const SchedulePageContent = ({ spots, meetings, publicMeetings }: SchedulePageContentProps) => {
   const router = useRouter();
-  const [spotError, setSpotError] = useState('');
 
-  const handleSpotSelect = (spotName: string) => {
-    const spot = spots.find((entry) => entry.name === spotName);
-    if (!spot) {
-      setSpotError('This spot is not in the database yet. Choose another spot.');
-      return;
-    }
-
-    setSpotError('');
-    router.push(`/schedule/calendar?spot=${spot.id}`);
-  };
-
-  const handleMapSpotSelect = (event: MouseEvent<HTMLDivElement>) => {
-    if (!(event.target instanceof Element)) return;
-
-    const link = event.target.closest<HTMLAnchorElement>(
-      '.leaflet-popup-content a[href^="/spots/"]',
-    );
-    if (!link) return;
-
-    const spot = spots.find((entry) => link.pathname === `/spots/${toSlug(entry.name)}`);
-    if (!spot) return;
-
-    event.preventDefault();
-    setSpotError('');
+  // Used by both the map popup's "Schedule here" button and the list view.
+  const handleSpotSelect = (spot: Spot) => {
     router.push(`/schedule/calendar?spot=${spot.id}`);
   };
 
@@ -54,7 +30,7 @@ const SchedulePageContent = ({ spots, meetings }: SchedulePageContentProps) => {
             <p className={styles.eyebrow}>Study groups</p>
             <h1 className={styles.heading}>Plan or join a study session</h1>
             <p className={styles.intro}>
-              Choose a study spot, schedule a time, and invite your group.
+              Choose a study spot, schedule a time, invite your group if you want to, and browse public sessions on campus.
             </p>
           </Col>
         </Row>
@@ -68,17 +44,23 @@ const SchedulePageContent = ({ spots, meetings }: SchedulePageContentProps) => {
                 </div>
               </div>
               <p className={styles.sectionIntro}>
-                Open a map pin and click its spot link to schedule there, or switch to list view
-                to choose by name.
+                Click a map pin and press <strong>Schedule here</strong>, or switch to list view to choose by name.
               </p>
-              {spotError && <p className={styles.sectionIntro} role="alert">{spotError}</p>}
-              <div onClickCapture={handleMapSpotSelect}>
-                <SpotsSection spots={spots} onSpotSelect={handleSpotSelect} />
-              </div>
+              {spots.length === 0 && (
+                <p className={styles.sectionIntro} role="status">
+                  No study spots are available to schedule yet. Spots appear here once an admin approves them.
+                </p>
+              )}
+              {/* Scheduling only uses existing approved spots, so map clicks don't suggest new ones here. */}
+              <SpotsSection
+                spots={spots}
+                onSpotSelect={handleSpotSelect}
+                selectLabel="Schedule here"
+              />
             </section>
           </Col>
           <Col lg={5}>
-            <ScheduleInvitesPanel meetings={meetings} />
+            <ScheduleInvitesPanel meetings={meetings} publicMeetings={publicMeetings} />
           </Col>
         </Row>
       </Container>

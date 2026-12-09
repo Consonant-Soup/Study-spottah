@@ -1,5 +1,6 @@
 import { THEBUS_STOPS } from './data';
 import type { GeoStop } from './geo';
+import { roadDisplayPosition } from './roadPositions';
 
 /**
  * Use the Oʻahu Transit Services / Honolulu open ArcGIS stop layer.
@@ -32,12 +33,14 @@ export function parseOfficialStops(payload: ArcgisResponse): GeoStop[] {
     if (!Number.isFinite(attr.lat) || !Number.isFinite(attr.lon)) continue;
     if (attr.lat < 21.28 || attr.lat > 21.32 || attr.lon < -157.84 || attr.lon > -157.80) continue;
     const known = THEBUS_STOPS.find((item) => item.stopId === stopId);
+    // Draw the marker on the road instead of the sidewalk/building edge.
+    const display = roadDisplayPosition(stopId, attr.lat, attr.lon);
     results.set(stopId, {
       id: `bus-${stopId}`,
       stopId,
       name: attr.stopname?.trim() || known?.name || `TheBus stop ${stopId}`,
-      lat: attr.lat,
-      lon: attr.lon,
+      lat: display.lat,
+      lon: display.lon,
       service: 'thebus',
       accuracy: 'official-stop',
       subtitle: known?.subtitle ?? 'Near UH Mānoa',

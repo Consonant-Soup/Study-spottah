@@ -79,7 +79,7 @@ const Home = async () => {
             <h2>Where to study<span className={styles.titleStar}>*</span></h2>
           </div>
         </div>
-        <SpotsSection spots={spots} />
+        <SpotsSection spots={spots} allowSuggest />
       </section>
 
       {/* Tips section */}

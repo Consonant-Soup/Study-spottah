@@ -1,0 +1,39 @@
+/* Map coordinate picker — sharp brutalist frame to match the site. */
+.wrapper {
+  width: 100%;
+}
+
+.mapBox {
+  width: 100%;
+  height: 18rem;
+  border: 1.5px solid #000;
+  box-shadow: 4px 4px 0 #000;
+  background: #f8f9f9;
+}
+
+.map {
+  width: 100%;
+  height: 100%;
+}
+
+/* Pointer over the map surface signals "click to drop a pin". */
+.mapBox :global(.leaflet-container),
+.mapBox :global(.leaflet-grab) {
+  cursor: pointer !important;
+}
+
+/* The pin itself shows a grab cursor to signal "drag to adjust". */
+.pinIcon {
+  cursor: grab !important;
+}
+
+.pinIcon:active {
+  cursor: grabbing !important;
+}
+
+.coordReadout {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #000;
+}

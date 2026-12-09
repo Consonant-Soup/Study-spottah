@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
+import { SpotStatus } from '@prisma/client';
 import ScheduleCalender from '@/components/ScheduleCalender';
 import { auth } from '@/lib/auth';
 import { loggedInProtectedPage } from '@/lib/page-protection';
@@ -24,13 +25,16 @@ const ScheduleCalendarPage = async ({ searchParams }: ScheduleCalendarPageProps)
     redirect('/schedule');
   }
 
-  const spot = await prisma.spot.findUnique({
-    where: { id: spotId },
-    select: { id: true, location: true },
+  // Only approved spots can be booked. A pending or rejected spot ID typed
+  // into the URL is treated the same as a spot that does not exist.
+  const spot = await prisma.spot.findFirst({
+    where: { id: spotId, status: SpotStatus.APPROVED },
+    select: { id: true, name: true, location: true },
   });
   if (!spot) notFound();
 
-  return <ScheduleCalender spotId={spot.id} spotName={spot.location ?? ''} />;
+  // `location` is optional in the schema, so fall back to the required name.
+  return <ScheduleCalender spotId={spot.id} spotName={spot.location ?? spot.name} />;
 };
 
 export default ScheduleCalendarPage;

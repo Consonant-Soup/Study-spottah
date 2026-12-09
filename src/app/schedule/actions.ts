@@ -1,6 +1,6 @@
 'use server';
 
-import { MeetingResponse } from '@prisma/client';
+import { MeetingResponse, SpotStatus } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
@@ -13,12 +13,48 @@ type InviteeLookupResult = {
   invitee?: { username: string; name: string };
 };
 
+export type InviteableProfile = {
+  username: string;
+  name: string;
+  major: string;
+};
+
 async function getCurrentProfile() {
   const session = await auth();
   const email = session?.user?.email;
   if (!email) return null;
 
   return findProfileByEmail(email);
+}
+
+export async function listInviteableProfiles(): Promise<InviteableProfile[]> {
+  const convener = await getCurrentProfile();
+  if (!convener) return [];
+
+  const profiles = await prisma.profile.findMany({
+    where: {
+      id: { not: convener.id },
+      username: { not: null },
+    },
+    select: {
+      username: true,
+      firstName: true,
+      lastName: true,
+      major: true,
+    },
+    orderBy: [
+      { firstName: 'asc' },
+      { lastName: 'asc' },
+    ],
+  });
+
+  return profiles
+    .filter((profile): profile is typeof profile & { username: string } => Boolean(profile.username))
+    .map((profile) => ({
+      username: profile.username,
+      name: `${profile.firstName} ${profile.lastName}`,
+      major: profile.major,
+    }));
 }
 
 export async function lookupInviteeForMeeting(username: string): Promise<InviteeLookupResult> {
@@ -50,6 +86,7 @@ export async function createScheduledMeeting(input: {
   startAt: string;
   endAt: string;
   timeZone: string;
+  isPublic?: boolean;
 }): Promise<ActionResult> {
   if (
     !input ||
@@ -68,16 +105,15 @@ export async function createScheduledMeeting(input: {
   if (!convener) return { error: 'Your profile is required to schedule a meeting.' };
 
   const inviteeUsernames = [...new Set(
-    input.inviteeUsernames.map((username) => username.trim().replace(/^@/, '').toLowerCase()),
+    input.inviteeUsernames.map((username) => username.trim().replace(/^@/, '').toLowerCase()).filter(Boolean),
   )];
-  if (
-    inviteeUsernames.length === 0 ||
-    inviteeUsernames.some((username) => !username || username.length > 50)
-  ) {
-    return { error: 'Add at least one valid username.' };
+  if (inviteeUsernames.some((username) => username.length > 50)) {
+    return { error: 'One or more usernames are too long.' };
   }
 
-  const invitees = await Promise.all(inviteeUsernames.map(findProfileByUsername));
+  const invitees = inviteeUsernames.length > 0
+    ? await Promise.all(inviteeUsernames.map(findProfileByUsername))
+    : [];
   const missingUsername = inviteeUsernames[invitees.findIndex((invitee) => !invitee)];
   if (missingUsername) return { error: `No profile exists for @${missingUsername}.` };
   const validInvitees = invitees.filter((invitee) => invitee !== null);
@@ -102,8 +138,13 @@ export async function createScheduledMeeting(input: {
     return { error: 'The selected time zone is invalid. Please reload and try again.' };
   }
 
-  const spot = await prisma.spot.findUnique({ where: { id: input.spotId } });
-  if (!spot) return { error: 'That study spot is no longer available.' };
+  // Re-check on the server: the client could send any spot ID, including one
+  // that is still pending or was rejected by an admin.
+  const spot = await prisma.spot.findFirst({
+    where: { id: input.spotId, status: SpotStatus.APPROVED },
+    select: { id: true },
+  });
+  if (!spot) return { error: 'That study spot is not available for scheduling.' };
 
   await prisma.meeting.create({
     data: {
@@ -112,14 +153,18 @@ export async function createScheduledMeeting(input: {
       startAt,
       endAt,
       timeZone: input.timeZone,
-      participants: { create: [
-        { profileId: convener.id, response: MeetingResponse.accepted },
-        ...validInvitees.map((invitee) => ({ profileId: invitee.id })),
-      ] },
+      isPublic: Boolean(input.isPublic),
+      participants: {
+        create: [
+          { profileId: convener.id, response: MeetingResponse.accepted },
+          ...validInvitees.map((invitee) => ({ profileId: invitee.id })),
+        ],
+      },
     },
   });
 
   revalidatePath('/schedule');
+  revalidatePath('/schedule/calendar');
   return { success: true };
 }
 

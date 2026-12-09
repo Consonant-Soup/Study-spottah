@@ -13,3 +13,12 @@
   flex: 1;
   min-height: 0;
 }
+
+.suggestHint {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border-top: 1.5px solid #000;
+  font-size: 12px;
+  font-weight: 700;
+  color: #000;
+}

@@ -110,7 +110,7 @@ const SignUp = () => {
                 </Form>
               </Card.Body>
               <Card.Footer>
-                Already have an account?
+                Already have an account?{' '}
                 <a href="/auth/signin">Sign in</a>
               </Card.Footer>
             </Card>

@@ -12,7 +12,11 @@ import {
   savePendingSpot,
 } from '@/app/dashboard/actions';
 import { toSlug } from '@/components/spots/spotHelpers';
+import LocationPickerWrapper, { type LatLng } from '@/components/spots/LocationPickerWrapper';
 import styles from './PendingSpotReview.module.css';
+
+// Round map-picked coordinates to a sensible precision for the lat/lng fields.
+const roundCoord = (n: number) => Math.round(n * 1e6) / 1e6;
 
 const AMENITIES = [
   { key: 'outlets', label: 'Outlets' },
@@ -53,6 +57,24 @@ export default function PendingSpotReview({ spot, mode }: { spot: Spot; mode: Mo
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const approved = mode === 'approved';
+
+  // Latitude/longitude are kept as strings so the fields stay submittable even
+  // mid-edit; the map and the number inputs both write to these.
+  const [latStr, setLatStr] = useState(spot.lat != null ? String(spot.lat) : '');
+  const [lngStr, setLngStr] = useState(spot.lng != null ? String(spot.lng) : '');
+
+  // The picker only shows a pin when both coordinates are valid numbers.
+  const latNum = Number(latStr);
+  const lngNum = Number(lngStr);
+  const pickerValue: LatLng | null =
+    latStr !== '' && lngStr !== '' && Number.isFinite(latNum) && Number.isFinite(lngNum)
+      ? { lat: latNum, lng: lngNum }
+      : null;
+
+  const handlePick = (value: LatLng) => {
+    setLatStr(String(roundCoord(value.lat)));
+    setLngStr(String(roundCoord(value.lng)));
+  };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -106,11 +128,28 @@ export default function PendingSpotReview({ spot, mode }: { spot: Spot; mode: Mo
   };
 
   return (
-    <form className={styles.card} onSubmit={handleSubmit} aria-label={`${approved ? 'Edit' : 'Review'} ${spot.name}`}>
-      <div className={styles.cardHeader}>
-        <div>
+    <details className={styles.card} open={mode === 'pending'}>
+      <summary className={styles.summary}>
+        <div className={styles.rowCell}>
+          <span className={styles.headerLabel}>Spot name</span>
+          <strong>{spot.name}</strong>
+        </div>
+        <div className={styles.rowCell}>
+          <span className={styles.headerLabel}>Title / location</span>
+          <span>{spot.location || 'No location entered yet'}</span>
+        </div>
+        <div className={styles.rowCell}>
+          <span className={styles.headerLabel}>Status</span>
+          <span className={`${styles.status} ${approved ? styles.approvedStatus : styles.pendingStatus}`}>
+            {approved ? 'APPROVED' : 'PENDING'}
+          </span>
+        </div>
+        <div className={styles.dropdownCell}>Edit ▼</div>
+      </summary>
+
+      <form className={styles.form} onSubmit={handleSubmit} aria-label={`${approved ? 'Edit' : 'Review'} ${spot.name}`}>
+        <div className={styles.metaRow}>
           <span className={styles.eyebrow}>{approved ? 'PUBLISHED' : 'PENDING REVIEW'} · #{spot.id}</span>
-          <h3>{spot.name}</h3>
           <p>Submitted {new Date(spot.createdAt).toLocaleDateString('en-US')}</p>
         </div>
         <span className={`${styles.status} ${approved ? styles.approvedStatus : ''}`}>{approved ? 'APPROVED' : 'PENDING'}</span>
@@ -188,8 +227,73 @@ export default function PendingSpotReview({ spot, mode }: { spot: Spot; mode: Mo
               <button className={`${styles.actionButton} ${styles.deleteButton}`} type="button" disabled={busy} onClick={() => handleStatus('reject')}>Reject</button>
             </>
           )}
+        <input type="hidden" name="spotId" value={spot.id} />
+        <div className={styles.grid}>
+          <label className={styles.full}>Spot name *
+            <input name="name" required maxLength={160} defaultValue={spot.name} />
+          </label>
+          <label className={styles.full}>Description
+            <textarea name="description" rows={2} defaultValue={spot.description ?? ''} />
+          </label>
+          <label className={styles.full}>Location (building, floor, landmark)
+            <input name="location" defaultValue={spot.location ?? ''} />
+          </label>
+          <label>Latitude {approved ? '*' : '(required for approval)'}
+            <input name="lat" type="number" required={approved} step="any" min={-90} max={90} defaultValue={spot.lat ?? ''} placeholder="21.2984" />
+          </label>
+          <label>Longitude {approved ? '*' : '(required for approval)'}
+            <input name="lng" type="number" required={approved} step="any" min={-180} max={180} defaultValue={spot.lng ?? ''} placeholder="-157.8180" />
+          </label>
+          <p className={styles.hint}>Verify the exact coordinates of this study spot before publishing or moving its map pin.</p>
+          <label>Coverage *
+            <select name="coverage" defaultValue={spot.coverage} required>
+              <option value="INDOOR">Indoor</option>
+              <option value="OUTDOOR">Outdoor</option>
+              <option value="OUTDOOR_COVERED">Outdoor, covered</option>
+            </select>
+          </label>
+          <label>Noise level *
+            <select name="noiselvl" defaultValue={spot.noiselvl} required>
+              {NOISE_LEVELS.map((level) => <option key={level.value} value={level.value}>{level.label}</option>)}
+            </select>
+          </label>
+          <label className={styles.full}>Image URL
+            <input name="imageUrl" type="url" defaultValue={spot.imageUrl ?? ''} placeholder="https://..." />
+          </label>
+          <label className={styles.full}>Additional notes
+            <textarea name="comments" rows={2} defaultValue={spot.comments ?? ''} />
+          </label>
         </div>
-      </div>
-    </form>
+        <h4 className={styles.sectionTitle}>Amenities and nearby resources</h4>
+        <div className={styles.amenities}>
+          {AMENITIES.map(({ key, label }) => (
+            <label key={key}>{label}
+              <select name={key} defaultValue={spot[key]}>
+                <option value="yes">Yes</option>
+                <option value="no">No</option>
+                <option value="unknown">Unknown</option>
+              </select>
+            </label>
+          ))}
+        </div>
+        {error && <p role="alert" className={styles.error}>{error}</p>}
+        {message && <p role="status" className={styles.success}>{message}</p>}
+        <div className={styles.actions}>
+          <span>{approved ? 'Edits keep this spot approved.' : 'You can save a pending draft without approving.'}</span>
+          <div className={styles.buttonGroup}>
+            {approved && <Link className={`${styles.actionButton} ${styles.viewButton}`} href={`/spots/${toSlug(spot.name)}`}>View</Link>}
+            <button className={`${styles.actionButton} ${styles.saveButton}`} type="submit" value="save" disabled={busy}>{busy ? 'Working…' : approved ? 'Edit' : 'Save'}</button>
+            {approved ? (
+              <button className={`${styles.actionButton} ${styles.deleteButton}`} type="button" disabled={busy} onClick={() => handleStatus('delete')}>Delete</button>
+            ) : (
+              <>
+                <button className={`${styles.actionButton} ${styles.approveButton}`} type="submit" value="approve" disabled={busy}>Approve</button>
+                <button className={`${styles.actionButton} ${styles.deleteButton}`} type="button" disabled={busy} onClick={() => handleStatus('reject')}>Deny</button>
+              </>
+            )}
+          </div>
+        </div>
+      </form>
+    </details>
   );
 }

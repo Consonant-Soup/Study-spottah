@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import type { Spot } from '@prisma/client';
+import type { SpotSelectAction } from './StudySpotsMap';
 
 const StudySpotsMapInner = dynamic(() => import('./StudySpotsMap'), {
   ssr: false,
@@ -28,8 +29,12 @@ type StudySpotsMapWrapperProps = {
   spots: Spot[];
   center?: [number, number];
   zoom?: number;
+  spotAction?: SpotSelectAction;
+  allowSuggest?: boolean;
 };
 
-export default function StudySpotsMapWrapper({ spots, center, zoom }: StudySpotsMapWrapperProps) {
-  return <StudySpotsMapInner spots={spots} center={center} zoom={zoom} />;
+export type { SpotSelectAction };
+
+export default function StudySpotsMapWrapper(props: StudySpotsMapWrapperProps) {
+  return <StudySpotsMapInner {...props} />;
 }

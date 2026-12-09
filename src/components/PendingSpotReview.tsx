@@ -155,7 +155,7 @@ export default function PendingSpotReview({ spot, mode }: { spot: Spot; mode: Mo
           <p>Submitted {new Date(spot.createdAt).toLocaleDateString('en-US')}</p>
         </div>
         <span className={`${styles.status} ${approved ? styles.approvedStatus : ''}`}>{approved ? 'APPROVED' : 'PENDING'}</span>
-      </div>
+      </form>
       <input type="hidden" name="spotId" value={spot.id} />
       <div className={styles.grid}>
         <label className={styles.full}>Spot name *
@@ -229,6 +229,7 @@ export default function PendingSpotReview({ spot, mode }: { spot: Spot; mode: Mo
               <button className={`${styles.actionButton} ${styles.deleteButton}`} type="button" disabled={busy} onClick={() => handleStatus('reject')}>Reject</button>
             </>
           )}
+        </div>
         <input type="hidden" name="spotId" value={spot.id} />
         <div className={styles.grid}>
           <label className={styles.full}>Spot name *
@@ -320,8 +321,8 @@ export default function PendingSpotReview({ spot, mode }: { spot: Spot; mode: Mo
               </>
             )}
           </div>
+        </div>  
         </div>
-      </form>
     </details>
   );
 }

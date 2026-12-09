@@ -6,28 +6,35 @@ function markerImageFor(service: 'thebus' | 'rainbow') {
     : '/transit/rainbow-shuttle-marker.webp';
 }
 
-/** Custom transit markers based on the provided project art. */
+/**
+ * Small round transit markers based on the provided project art.
+ * The coloured ring matches the map legend (blue = TheBus, green = Rainbow Shuttle)
+ * so the two services stay easy to tell apart at this size.
+ */
 export function makeStopSign(service: 'thebus' | 'rainbow', active = false): L.DivIcon {
-  const size = active ? 34 : 28;
+  const size = active ? 28 : 22;
   const ring = service === 'thebus' ? '#91a8eb' : '#7d9946';
   return L.divIcon({
     className: 'study-transit-stop',
     html: `
       <div style="
+        box-sizing:border-box;
         width:${size}px;
         height:${size}px;
         display:grid;
         place-items:center;
+        padding:2px;
         background:#fff;
-        border:2px solid #111;
-        box-shadow:${active ? '0 0 0 3px ' + ring + ', 2px 2px 0 #111' : '2px 2px 0 #111'};
+        border:2px solid ${ring};
+        border-radius:50%;
+        box-shadow:${active ? '0 0 0 2px #111, 0 0 0 5px ' + ring : '0 0 0 1px #111'};
         overflow:hidden;
       ">
         <img
           src="${markerImageFor(service)}"
           alt=""
           aria-hidden="true"
-          style="width:${service === 'thebus' ? Math.round(size * 0.9) : Math.round(size * 0.98)}px;height:auto;display:block;"
+          style="width:100%;height:100%;object-fit:contain;display:block;"
         />
       </div>
     `,

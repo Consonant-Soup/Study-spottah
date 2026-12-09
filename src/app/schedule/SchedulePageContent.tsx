@@ -48,15 +48,14 @@ const SchedulePageContent = ({ spots, meetings, publicMeetings }: SchedulePageCo
               </p>
               {spots.length === 0 && (
                 <p className={styles.sectionIntro} role="status">
-                  No study spots have been approved yet, so the map is empty. Suggest one below, and it will
-                  appear once an admin approves it.
+                  No study spots are available to schedule yet. Spots appear here once an admin approves them.
                 </p>
               )}
+              {/* Scheduling only uses existing approved spots, so map clicks don't suggest new ones here. */}
               <SpotsSection
                 spots={spots}
                 onSpotSelect={handleSpotSelect}
                 selectLabel="Schedule here"
-                allowSuggest
               />
             </section>
           </Col>

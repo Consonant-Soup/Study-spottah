@@ -22,7 +22,8 @@ export default function SpotsSection({ spots, onSpotSelect }: SpotsSectionProps)
     if (activeFilters.length === 0) return spots;
     return spots.filter((spot) => {
       const tags = getSpotTags(spot);
-      return activeFilters.some((tag) => tags.includes(tag));
+      // AND logic: a spot must match every active filter, not just one.
+      return activeFilters.every((tag) => tags.includes(tag));
     });
   }, [spots, activeFilters]);
 

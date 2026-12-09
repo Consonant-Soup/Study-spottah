@@ -44,8 +44,10 @@ const ADJACENCY_FIELDS = [
 // Field keys that can carry an inline validation error.
 type FieldErrors = {
   name?: string;
+  location?: string;
   coverage?: string;
   coords?: string;
+  noiselvl?: string;
 };
 
 const AddSpotForm: React.FC = () => {
@@ -56,8 +58,10 @@ const AddSpotForm: React.FC = () => {
 
   // Refs used to scroll/focus the first invalid field on a failed submit.
   const nameRef = useRef<HTMLInputElement>(null);
+  const locationRef = useRef<HTMLInputElement>(null);
   const mapSectionRef = useRef<HTMLDivElement>(null);
   const coverageRef = useRef<HTMLSelectElement>(null);
+  const noiseRef = useRef<HTMLSelectElement>(null);
 
   // Clear a single field's error as soon as the user fixes it.
   const clearError = (field: keyof FieldErrors) => {
@@ -86,14 +90,18 @@ const AddSpotForm: React.FC = () => {
     const data = new FormData(form);
 
     const name = (data.get('name') as string) ?? '';
+    const location = (data.get('location') as string) ?? '';
     const coverage = (data.get('coverage') as string) ?? '';
+    const noiselvl = (data.get('noiselvl') as string) ?? '';
 
     // Collect every problem so the user sees all of them at once, instead of
     // being bounced to the top for one field at a time.
     const nextErrors: FieldErrors = {};
     if (!name.trim()) nextErrors.name = 'Spot name is required.';
-    if (!coverage) nextErrors.coverage = 'Please select a coverage type.';
+    if (!location.trim()) nextErrors.location = 'Location is required.';
     if (!coords) nextErrors.coords = 'Click the map to pin this spot’s location.';
+    if (!coverage) nextErrors.coverage = 'Please select a coverage type.';
+    if (!noiselvl) nextErrors.noiselvl = 'Please select a noise level.';
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
@@ -101,11 +109,17 @@ const AddSpotForm: React.FC = () => {
       if (nextErrors.name) {
         nameRef.current?.focus();
         nameRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else if (nextErrors.location) {
+        locationRef.current?.focus();
+        locationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } else if (nextErrors.coords) {
         mapSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } else if (nextErrors.coverage) {
         coverageRef.current?.focus();
         coverageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else if (nextErrors.noiselvl) {
+        noiseRef.current?.focus();
+        noiseRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
       return;
     }
@@ -169,8 +183,10 @@ const AddSpotForm: React.FC = () => {
                       Please fix the following before submitting:
                       <ul>
                         {errors.name && <li>{errors.name}</li>}
+                        {errors.location && <li>{errors.location}</li>}
                         {errors.coords && <li>{errors.coords}</li>}
                         {errors.coverage && <li>{errors.coverage}</li>}
+                        {errors.noiselvl && <li>{errors.noiselvl}</li>}
                       </ul>
                     </div>
                   )}
@@ -203,15 +219,21 @@ const AddSpotForm: React.FC = () => {
                     />
                   </Form.Group>
 
-                  {/* Location */}
+                  {/* Location (required) */}
                   <Form.Group className="mb-3">
-                    <Form.Label className="fw-semibold">Location</Form.Label>
+                    <Form.Label className="fw-semibold">
+                      Location <span className={styles.required}>*</span>
+                    </Form.Label>
                     <input
+                      ref={locationRef}
                       type="text"
                       name="location"
                       placeholder="e.g., Hamilton Library 3rd Floor"
-                      className="form-control rounded-0"
+                      className={`form-control rounded-0 ${errors.location ? styles.inputError : ''}`}
+                      aria-invalid={errors.location ? true : undefined}
+                      onChange={() => clearError('location')}
                     />
+                    {errors.location && <span className={styles.fieldError}>{errors.location}</span>}
                   </Form.Group>
 
                   {/* Map location picker (required) */}
@@ -296,16 +318,27 @@ const AddSpotForm: React.FC = () => {
                     ))}
                   </Row>
 
-                  {/* Noise Level */}
+                  {/* Noise Level (required) */}
                   <Form.Group className="mb-3">
-                    <Form.Label className="fw-semibold">Noise Level *</Form.Label>
-                    <Form.Select name="noiselvl" defaultValue={1} className="rounded-0">
+                    <Form.Label className="fw-semibold">
+                      Noise Level <span className={styles.required}>*</span>
+                    </Form.Label>
+                    <Form.Select
+                      ref={noiseRef}
+                      name="noiselvl"
+                      defaultValue=""
+                      className={`rounded-0 ${errors.noiselvl ? styles.inputError : ''}`}
+                      aria-invalid={errors.noiselvl ? true : undefined}
+                      onChange={() => clearError('noiselvl')}
+                    >
+                      <option value="">Select noise level...</option>
                       <option value={1}>1 - Whisper (leaves rustling, AC hum)</option>
                       <option value={2}>2 - Quiet (soft conversation)</option>
                       <option value={3}>3 - Moderate (normal talking)</option>
                       <option value={4}>4 - Loud (busy cafe, group chatter)</option>
                       <option value={5}>5 - Very Loud (construction, lawnmower)</option>
                     </Form.Select>
+                    {errors.noiselvl && <span className={styles.fieldError}>{errors.noiselvl}</span>}
                   </Form.Group>
 
                   {/* Image URL */}

@@ -16,15 +16,19 @@
   height: 100%;
 }
 
-/* Pin marker — matches the pastel markers used on the public spots map. */
+/* Pointer over the map surface signals "click to drop a pin". */
+.mapBox :global(.leaflet-container),
+.mapBox :global(.leaflet-grab) {
+  cursor: pointer !important;
+}
+
+/* The pin itself shows a grab cursor to signal "drag to adjust". */
 .pinIcon {
-  width: 27px;
-  height: 27px;
-  border: 2px solid #000;
-  border-radius: 0;
-  background: #91a8eb;
-  box-shadow: 2px 2px 0 #000;
-  cursor: grab;
+  cursor: grab !important;
+}
+
+.pinIcon:active {
+  cursor: grabbing !important;
 }
 
 .coordReadout {

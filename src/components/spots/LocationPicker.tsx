@@ -21,12 +21,18 @@ type LocationPickerProps = {
   zoom?: number;
 };
 
-// Sharp pastel pin that matches the markers used elsewhere on the site.
+// Small purple teardrop pin, anchored at its tip so it points at the exact spot.
 function createPinIcon(): L.DivIcon {
   return L.divIcon({
     className: styles.pinIcon,
-    iconSize: [27, 27],
-    iconAnchor: [13, 13],
+    iconSize: [22, 30],
+    iconAnchor: [11, 30],
+    html: `
+      <svg width="22" height="30" viewBox="0 0 22 30" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M11 1 C5.2 1 1 5.2 1 11 C1 18.5 11 29 11 29 C11 29 21 18.5 21 11 C21 5.2 16.8 1 11 1 Z"
+          fill="#91a8eb" stroke="#000" stroke-width="2" stroke-linejoin="round" />
+        <circle cx="11" cy="11" r="3.4" fill="#000" />
+      </svg>`,
   });
 }
 

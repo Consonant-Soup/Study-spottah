@@ -34,7 +34,7 @@
 .helper {
   margin: 0;
   color: #000;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   line-height: 1.5;
 }
 
@@ -43,9 +43,10 @@
   gap: 0.6rem;
 }
 
-.usernameForm > label {
+.usernameForm > label,
+.browserHeader strong {
   color: #000;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   font-weight: 600;
 }
 
@@ -70,19 +71,81 @@
   opacity: 0.65;
 }
 
+.publicToggle {
+  margin-top: 1rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--schedule-accent, #8eb3eb);
+  background: #f7f9ff;
+}
+
+.publicToggle input {
+  margin-top: 0.2rem;
+}
+
+.publicToggle span {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.publicToggle small,
+.browserHeader small,
+.availableList small {
+  font-size: 0.82rem;
+  color: #000;
+}
+
+.browserBlock {
+  margin-top: 1rem;
+  border-top: 1px solid var(--schedule-accent, #8eb3eb);
+  padding-top: 1rem;
+}
+
+.browserHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.availableList,
 .usernameList {
   padding: 0;
-  margin: 1.25rem 0 0;
+  margin: 0;
   list-style: none;
 }
 
+.availableList {
+  max-height: 18rem;
+  overflow: auto;
+  border: 1px solid var(--schedule-accent, #8eb3eb);
+}
+
+.availableList li,
 .usernameList li {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.75rem 0;
+  gap: 1rem;
+  padding: 0.75rem 0.9rem;
   border-bottom: 1px solid var(--schedule-accent, #8eb3eb);
   color: #000;
+}
+
+.availableList li:last-child,
+.usernameList li:last-child {
+  border-bottom: 0;
+}
+
+.availableList li > div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.usernameList {
+  margin-top: 1.25rem;
 }
 
 .cardFooter {
@@ -143,32 +206,38 @@
   cursor: pointer;
 }
 
-.textButton:hover {
+.textButton:hover,
+.removeButton:hover {
   text-decoration: underline;
 }
 
 .error {
   margin: 0;
-  color: #000;
+  color: #8f1d1d;
   font-size: 0.9rem;
 }
 
 .primaryButton:focus-visible,
 .secondaryButton:focus-visible,
 .removeButton:focus-visible,
-.textButton:focus-visible {
+.textButton:focus-visible,
+.inputRow input:focus-visible {
   outline: 2px solid var(--schedule-main, #91a8eb);
   outline-offset: 2px;
 }
 
 @media (max-width: 767px) {
   .cardHeader,
-  .cardFooter {
+  .cardFooter,
+  .browserHeader,
+  .availableList li,
+  .usernameList li {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .cardFooter > .primaryButton {
+  .cardFooter > .primaryButton,
+  .availableList .secondaryButton {
     width: 100%;
   }
 }

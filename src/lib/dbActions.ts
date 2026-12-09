@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import { prisma } from './prisma';
 import { revalidatePath } from 'next/cache';
 import { auth } from './auth';
+import { isValidLatLng } from './coordinates';
 
 /**
  * Adds a new stuff to the database.
@@ -73,37 +74,10 @@ const ALLOWED_SPOT_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp
 export async function addSpots(data: FormData) {
   const session = await auth();
   if (!session?.user?.email) throw new Error('Sign in to submit a study spot.');
-
-  const getText = (key: string) => {
-    const value = data.get(key);
-    return typeof value === 'string' ? value.trim() : '';
-  };
-  const images = data.getAll('images');
-  if (images.some((image) => !(image instanceof File))) {
-    throw new Error('Invalid image upload.');
-  }
-  const uploadedImages = images.filter((image): image is File => image instanceof File && image.size > 0);
-  if (uploadedImages.length > MAX_SPOT_IMAGES) {
-    throw new Error(`Upload no more than ${MAX_SPOT_IMAGES} photos.`);
-  }
-  let totalImageSize = 0;
-  for (const image of uploadedImages) {
-    if (!ALLOWED_SPOT_IMAGE_TYPES.has(image.type)) {
-      throw new Error('Photos must be JPEG, PNG, WebP, or GIF images.');
-    }
-    if (image.size > MAX_SPOT_IMAGE_SIZE) {
-      throw new Error('Each photo must be 4 MB or smaller.');
-    }
-    totalImageSize += image.size;
-  }
-  if (totalImageSize > MAX_SPOT_IMAGES_SIZE) {
-    throw new Error('The combined photo size must be 20 MB or smaller.');
-  }
-
-  const name = getText('name');
-  if (!name || name.length > 160) throw new Error('Spot name must be between 1 and 160 characters.');
-  const noiselvl = Number(data.get('noiselvl'));
-  const mappedNoise = noiseLevelMap[noiselvl] ?? NoiseLevel.LEVEL_1;
+  // The form requires a map pin, but never trust the client: an admin cannot
+  // approve a spot without valid coordinates, so reject bad ones here too.
+  if (!isValidLatLng(spot.lat, spot.lng)) throw new Error('Pick the spot location on the map.');
+  const mappedNoise = noiseLevelMap[spot.noiselvl] ?? NoiseLevel.LEVEL_1;
 
   await prisma.spot.create({
     data: {

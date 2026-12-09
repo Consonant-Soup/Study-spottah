@@ -106,10 +106,10 @@ const ScheduleCalender = ({ spotId, spotName }: ScheduleCalenderProps) => {
   const [endTime, setEndTime] = useState('');
   const [step, setStep] = useState<'date' | 'guests' | 'complete'>('date');
   const [invitees, setInvitees] = useState<MeetingInvitee[]>([]);
+  const [isPublic, setIsPublic] = useState(false);
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
 
-  // Refresh the date boundary in the open page so tomorrow is always calculated from real time.
   useEffect(() => {
     const timer = window.setInterval(() => {
       const currentTime = new Date();
@@ -153,7 +153,7 @@ const ScheduleCalender = ({ spotId, spotName }: ScheduleCalenderProps) => {
   };
 
   const handleSendInvitation = () => {
-    if (!availableSelectedDate || !startTime || !endTime || invitees.length === 0) return;
+    if (!availableSelectedDate || !startTime || !endTime) return;
 
     const startAt = new Date(`${availableSelectedDate}T${startTime}:00`);
     const endAt = new Date(`${availableSelectedDate}T${endTime}:00`);
@@ -165,6 +165,7 @@ const ScheduleCalender = ({ spotId, spotName }: ScheduleCalenderProps) => {
         startAt: startAt.toISOString(),
         endAt: endAt.toISOString(),
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        isPublic,
       });
       if (result.error) {
         setError(result.error);
@@ -174,6 +175,8 @@ const ScheduleCalender = ({ spotId, spotName }: ScheduleCalenderProps) => {
       router.refresh();
     });
   };
+
+  const formattedTimeRange = `${timeOptions.find((option) => option.value === startTime)?.label}–${timeOptions.find((option) => option.value === endTime)?.label}`;
 
   return (
     <main className={styles.page}>
@@ -242,7 +245,7 @@ const ScheduleCalender = ({ spotId, spotName }: ScheduleCalenderProps) => {
                 </div>
                 <div className={styles.cardFooter}>
                   <p className={styles.helper}>
-                    {sessionDate ? `${sessionDate}${startTime && endTime ? ` · ${timeOptions.find((option) => option.value === startTime)?.label}–${timeOptions.find((option) => option.value === endTime)?.label}` : ''}` : 'Select a date and time period to continue.'}
+                    {sessionDate ? `${sessionDate}${startTime && endTime ? ` · ${formattedTimeRange}` : ''}` : 'Select a date and time period to continue.'}
                   </p>
                   <button
                     className={styles.primaryButton}
@@ -250,7 +253,7 @@ const ScheduleCalender = ({ spotId, spotName }: ScheduleCalenderProps) => {
                     onClick={() => setStep('guests')}
                     type="button"
                   >
-                    Add study group
+                    Continue
                   </button>
                 </div>
               </section>
@@ -262,10 +265,12 @@ const ScheduleCalender = ({ spotId, spotName }: ScheduleCalenderProps) => {
                 onSend={handleSendInvitation}
                 onInviteesChange={setInvitees}
                 sessionDate={sessionDate}
-                sessionTime={`${timeOptions.find((option) => option.value === startTime)?.label}–${timeOptions.find((option) => option.value === endTime)?.label}`}
+                sessionTime={formattedTimeRange}
                 invitees={invitees}
                 isPending={isPending}
                 error={error}
+                isPublic={isPublic}
+                onPublicChange={setIsPublic}
               />
             )}
 
@@ -273,17 +278,27 @@ const ScheduleCalender = ({ spotId, spotName }: ScheduleCalenderProps) => {
               <section className={styles.card} aria-labelledby="complete-title">
                 <p className={styles.stepLabel}>STEP 3 OF 3</p>
                 <div className={styles.completionMark} aria-hidden="true">✓</div>
-                <h2 className={styles.completionTitle} id="complete-title">Invitations sent!</h2>
+                <h2 className={styles.completionTitle} id="complete-title">Session scheduled!</h2>
                 <p className={styles.completionText}>
-                  Your invitation for {spotName} on {sessionDate} is awaiting a response from:
+                  Your study session for {spotName} on {sessionDate} at {formattedTimeRange} has been created.
                 </p>
-                <ul className={styles.completionList}>
-                  {invitees.map((invitee) => (
-                    <li key={invitee.username}>@{invitee.username}</li>
-                  ))}
-                </ul>
+                {invitees.length > 0 ? (
+                  <>
+                    <p className={styles.completionText}>Invitations were sent to:</p>
+                    <ul className={styles.completionList}>
+                      {invitees.map((invitee) => (
+                        <li key={invitee.username}>@{invitee.username}</li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <p className={styles.completionText}>No invitees were added, so this is currently a solo study session.</p>
+                )}
+                {isPublic && (
+                  <p className={styles.completionText}>This session is also marked as public, so other users can view it from the schedule page.</p>
+                )}
                 <Link className={styles.primaryButton} href="/schedule">
-                  Schedule another session
+                  Back to schedule
                 </Link>
               </section>
             )}

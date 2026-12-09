@@ -199,6 +199,7 @@ model Meeting {
   startAt            DateTime            @db.Timestamptz(3)
   endAt              DateTime            @db.Timestamptz(3)
   timeZone           String
+  isPublic           Boolean             @default(false)
   status             MeetingStatus       @default(scheduled)
   createdAt          DateTime            @default(now()) @db.Timestamptz(3)
   spot               Spot                @relation(fields: [spotId], references: [id], onDelete: Restrict)

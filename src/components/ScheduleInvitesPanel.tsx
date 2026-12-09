@@ -13,6 +13,7 @@ export type ScheduleMeeting = {
   timeZone: string;
   status: 'scheduled' | 'cancelled';
   response: 'pending' | 'accepted' | 'declined';
+  isPublic: boolean;
   otherParticipants: {
     response: 'pending' | 'accepted' | 'declined';
     name: string;
@@ -21,8 +22,18 @@ export type ScheduleMeeting = {
   isConvener: boolean;
 };
 
+export type PublicScheduleMeeting = {
+  id: number;
+  spotLocation: string;
+  startAt: string;
+  endAt: string;
+  timeZone: string;
+  convenerName: string;
+};
+
 type ScheduleInvitesPanelProps = {
   meetings: ScheduleMeeting[];
+  publicMeetings: PublicScheduleMeeting[];
 };
 
 const formatMeetingDate = (date: string, timeZone: string) =>
@@ -40,7 +51,7 @@ const formatMeetingTime = (startAt: string, endAt: string, timeZone: string) => 
   return `${formatter.format(new Date(startAt))}–${formatter.format(new Date(endAt))}`;
 };
 
-const ScheduleInvitesPanel = ({ meetings }: ScheduleInvitesPanelProps) => {
+const ScheduleInvitesPanel = ({ meetings, publicMeetings }: ScheduleInvitesPanelProps) => {
   const [error, setError] = useState('');
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -72,7 +83,7 @@ const ScheduleInvitesPanel = ({ meetings }: ScheduleInvitesPanelProps) => {
         </span>
       </header>
       <p className={styles.description}>
-        Respond to invitations or manage meetings you have convened.
+        Respond to invitations, manage meetings you have convened, or browse public sessions other students shared.
       </p>
       {error && <p className={styles.error} role="alert">{error}</p>}
       {meetings.length === 0 ? (
@@ -103,6 +114,7 @@ const ScheduleInvitesPanel = ({ meetings }: ScheduleInvitesPanelProps) => {
                 {formatMeetingDate(meeting.startAt, meeting.timeZone)} ·{' '}
                 {formatMeetingTime(meeting.startAt, meeting.endAt, meeting.timeZone)}
               </p>
+              {meeting.isPublic && <p className={styles.publicBadge}>Public session</p>}
               <ul className={styles.participantList} aria-label="Meeting participants">
                 <li>
                   You
@@ -158,6 +170,33 @@ const ScheduleInvitesPanel = ({ meetings }: ScheduleInvitesPanelProps) => {
           ))}
         </ul>
       )}
+
+      <div className={styles.publicSection}>
+        <h3>Public sessions on campus</h3>
+        <p className={styles.description}>These are view-only sessions other users marked as public.</p>
+        {publicMeetings.length === 0 ? (
+          <p className={styles.description}>No public sessions are available right now.</p>
+        ) : (
+          <ul className={styles.invitationList}>
+            {publicMeetings.map((meeting) => (
+              <li className={styles.invitation} key={`public-${meeting.id}`}>
+                <div className={styles.invitationTop}>
+                  <div className={styles.host}>
+                    <span className={styles.avatar} aria-hidden="true">Open</span>
+                    <strong>{meeting.convenerName}</strong>
+                  </div>
+                  <span className={styles.publicBadge}>Public</span>
+                </div>
+                <p className={styles.spot}>{meeting.spotLocation}</p>
+                <p className={styles.details}>
+                  {formatMeetingDate(meeting.startAt, meeting.timeZone)} ·{' '}
+                  {formatMeetingTime(meeting.startAt, meeting.endAt, meeting.timeZone)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 };

@@ -1,5 +1,3 @@
-/* StudySpotsMap — Leaflet map styled in Transit visual language. */
-
 .mapContainer {
   width: 100%;
   height: 24rem;
@@ -11,37 +9,31 @@
   height: 100%;
 }
 
-/* Square marker matching Transit pin style */
 .markerIcon {
-  width: 27px;
-  height: 27px;
-  border: 2px solid #000;
-  border-radius: 0;
-  background: #91a8eb;
-  box-shadow: 2px 2px 0 #000;
+  width: 18px;
+  height: 24px;
 }
 
-/* Popup card — sharp, tight */
 .popup {
-  min-width: 10rem;
-  padding: 0.25rem;
+  min-width: 11rem;
+  padding: 0.35rem;
   color: #000;
   font-family: inherit;
 }
 
 .popupTitle {
-  margin: 0 0 0.25rem;
-  font-size: 13px;
+  margin: 0 0 0.35rem;
+  font-size: 14px;
   font-weight: 950;
   letter-spacing: -.3px;
   color: #000;
 }
 
 .popupDesc {
-  margin: 0 0 0.5rem;
-  font-size: 11px;
+  margin: 0 0 0.55rem;
+  font-size: 12px;
   color: #000;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .popupTags {
@@ -51,32 +43,70 @@
 }
 
 .tag {
-  padding: 4px 5px;
+  padding: 4px 6px;
   background: #eff1f2;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 900;
   border: none;
   color: #000;
 }
 
-/* Live noise + seating row in popup */
 .popupLive {
   display: flex;
   gap: 10px;
-  margin-top: 6px;
-  padding-top: 6px;
+  margin-top: 8px;
+  padding-top: 7px;
   border-top: 1px solid #e0e0e0;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 900;
   color: #000;
 }
 
 .popupLink {
   display: block;
-  margin-top: 6px;
-  font-size: 10px;
+  margin-top: 8px;
+  font-size: 11px;
   font-weight: 900;
   color: #354c1b;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* Main popup action, e.g. "Schedule here" or "Suggest a spot here". */
+.popupAction {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px 10px;
+  border: 2px solid #000;
+  border-radius: 0;
+  background: #91a8eb;
+  box-shadow: 2px 2px 0 #000;
+  color: #000 !important;
+  font-size: 12px;
+  font-weight: 900;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.popupAction:hover,
+.popupAction:focus-visible {
+  background: #8eb3eb;
+  color: #000;
+}
+
+.popupCancel {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #000;
+  font-size: 11px;
+  font-weight: 900;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }

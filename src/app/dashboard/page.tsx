@@ -24,7 +24,11 @@ export default async function DashboardPage() {
     prisma.spot.findMany({ where: { status: SpotStatus.APPROVED }, orderBy: { name: 'asc' } }),
     prisma.spotEditRequest.findMany({
       where: { status: SpotStatus.PENDING },
-      include: { spot: true, submittedBy: { select: { email: true } } },
+      include: {
+        spot: true,
+        submittedBy: { select: { email: true } },
+        images: { orderBy: { id: 'asc' } },
+      },
       orderBy: { createdAt: 'asc' },
     }),
     prisma.user.count(),

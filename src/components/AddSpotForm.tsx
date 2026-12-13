@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Alert, Button, Card, Col, Container, Form, Row } from 'react-bootstrap';
 import { addSpots } from '@/lib/dbActions';
+import { validateSpotPhotos } from '@/lib/spot-images';
 import LocationPickerWrapper, { type LatLng } from '@/components/spots/LocationPickerWrapper';
 import styles from './AddSpotForm.module.css';
 
@@ -41,11 +42,6 @@ const ADJACENCY_FIELDS = [
   { name: 'nearShuttle', label: 'Near the Rainbow Shuttle?' },
 ] as const;
 
-// Photo limits; the server action enforces the same rules.
-const MAX_PHOTOS = 5;
-const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
-const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-
 // Field keys that can carry an inline validation error.
 type FieldErrors = {
   name?: string;
@@ -60,15 +56,6 @@ type AddSpotFormProps = {
   /** Pin location passed in when the student clicked the study-spot map. */
   initialCoords?: LatLng | null;
 };
-
-/** Checks the chosen photo files before uploading; returns an error message or ''. */
-function validatePhotos(data: FormData): string {
-  const photos = data.getAll('images').filter((file): file is File => file instanceof File && file.size > 0);
-  if (photos.length > MAX_PHOTOS) return `Upload no more than ${MAX_PHOTOS} photos.`;
-  if (photos.some((photo) => !PHOTO_TYPES.includes(photo.type))) return 'Photos must be JPEG, PNG, WebP, or GIF images.';
-  if (photos.some((photo) => photo.size > MAX_PHOTO_BYTES)) return 'Each photo must be 4 MB or smaller.';
-  return '';
-}
 
 const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -114,7 +101,7 @@ const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
     if (!coords) nextErrors.coords = 'Click the map to pin where this spot is.';
     if (!getText('coverage')) nextErrors.coverage = 'Please select a coverage type.';
     if (!getText('noiselvl')) nextErrors.noiselvl = 'Please select a noise level.';
-    const photoError = validatePhotos(data);
+    const photoError = validateSpotPhotos(data);
     if (photoError) nextErrors.images = photoError;
 
     setErrors(nextErrors);
@@ -345,7 +332,7 @@ const AddSpotForm: React.FC<AddSpotFormProps> = ({ initialCoords = null }) => {
                       onChange={() => clearError('images')}
                     />
                     {errors.images && <div className="invalid-feedback d-block">{errors.images}</div>}
-                    <Form.Text>Upload up to 5 JPEG, PNG, WebP, or GIF images (4 MB each).</Form.Text>
+                    <Form.Text>Upload up to 5 JPEG, PNG, WebP, or GIF images (8 MB each).</Form.Text>
                   </Form.Group>
 
                   <Form.Group className="mb-3">

@@ -18,11 +18,11 @@ enum Role {
 }
 
 model User {
-  id               Int    @id @default(autoincrement())
-  email            String @unique
+  id               Int               @id @default(autoincrement())
+  email            String            @unique
   password         String
-  role             Role   @default(USER)
-  spotComments     SpotComment[] @relation("SpotCommentAuthor")
+  role             Role              @default(USER)
+  spotComments     SpotComment[]     @relation("SpotCommentAuthor")
   spotCommentVotes SpotCommentVote[]
   editRequests     SpotEditRequest[]
 }
@@ -52,15 +52,15 @@ enum Standing {
 }
 
 model Profile {
-  id          Int      @id @default(autoincrement())
-  profilepic    String?
-  uhemail       String @unique
-  username      String?  @unique
-  firstName     String
-  lastName      String
-  major         String
-  standing      Standing @default(freshman)
-  convenedMeetings Meeting[] @relation("MeetingConvener")
+  id                    Int                  @id @default(autoincrement())
+  profilepic            String?
+  uhemail               String               @unique
+  username              String?              @unique
+  firstName             String
+  lastName              String
+  major                 String
+  standing              Standing             @default(freshman)
+  convenedMeetings      Meeting[]            @relation("MeetingConvener")
   meetingParticipations MeetingParticipant[]
 }
 
@@ -96,9 +96,9 @@ enum SpotCommentReaction {
 }
 
 model Spot {
-  id        Int        @id @default(autoincrement())
-  createdAt DateTime   @default(now()) @db.Timestamptz(3)
-  status    SpotStatus @default(PENDING)
+  id          Int        @id @default(autoincrement())
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  status      SpotStatus @default(PENDING)
   name        String
   description String?
   location    String?
@@ -136,7 +136,7 @@ model Spot {
   imageUrl String?
   comments String?
 
-  meetings Meeting[]
+  meetings     Meeting[]
   spotComments SpotComment[]
   editRequests SpotEditRequest[]
   images       SpotImage[]
@@ -195,18 +195,18 @@ enum MeetingResponse {
 }
 
 model Meeting {
-  id                 Int                 @id @default(autoincrement())
-  spotId             Int
-  convenerProfileId  Int
-  startAt            DateTime            @db.Timestamptz(3)
-  endAt              DateTime            @db.Timestamptz(3)
-  timeZone           String
-  isPublic           Boolean             @default(false)
-  status             MeetingStatus       @default(scheduled)
-  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
-  spot               Spot                @relation(fields: [spotId], references: [id], onDelete: Restrict)
-  convener           Profile             @relation("MeetingConvener", fields: [convenerProfileId], references: [id], onDelete: Restrict)
-  participants       MeetingParticipant[]
+  id                Int                  @id @default(autoincrement())
+  spotId            Int
+  convenerProfileId Int
+  startAt           DateTime             @db.Timestamptz(3)
+  endAt             DateTime             @db.Timestamptz(3)
+  timeZone          String
+  isPublic          Boolean              @default(false)
+  status            MeetingStatus        @default(scheduled)
+  createdAt         DateTime             @default(now()) @db.Timestamptz(3)
+  spot              Spot                 @relation(fields: [spotId], references: [id], onDelete: Restrict)
+  convener          Profile              @relation("MeetingConvener", fields: [convenerProfileId], references: [id], onDelete: Restrict)
+  participants      MeetingParticipant[]
 
   @@index([startAt, status])
   @@index([convenerProfileId])
@@ -226,44 +226,56 @@ model MeetingParticipant {
 }
 
 model SpotEditRequest {
-  id                 Int          @id @default(autoincrement())
-  createdAt          DateTime     @default(now()) @db.Timestamptz(3)
-  status             SpotStatus   @default(PENDING)
-  spotId             Int
-  spot               Spot         @relation(fields: [spotId], references: [id], onDelete: Cascade)
-  submittedByUserId  Int?
-  submittedBy        User?        @relation(fields: [submittedByUserId], references: [id], onDelete: SetNull)
+  id                Int        @id @default(autoincrement())
+  createdAt         DateTime   @default(now()) @db.Timestamptz(3)
+  status            SpotStatus @default(PENDING)
+  spotId            Int
+  spot              Spot       @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  submittedByUserId Int?
+  submittedBy       User?      @relation(fields: [submittedByUserId], references: [id], onDelete: SetNull)
 
   // Proposed changes
   name               String
   description        String?
   location           String?
   coverage           Coverage
-  outlets            YesNoUnknown @default(unknown)
-  foodAllowed        YesNoUnknown @default(unknown)
-  microwave          YesNoUnknown @default(unknown)
-  groupstudy         YesNoUnknown @default(unknown)
-  ac                 YesNoUnknown @default(unknown)
-  printer            YesNoUnknown @default(unknown)
-  computers          YesNoUnknown @default(unknown)
-  whiteboard         YesNoUnknown @default(unknown)
-  projector          YesNoUnknown @default(unknown)
-  chalkboard         YesNoUnknown @default(unknown)
-  windows            YesNoUnknown @default(unknown)
-  tutors             YesNoUnknown @default(unknown)
-  freePaper          YesNoUnknown @default(unknown)
-  largeFormatPrinter YesNoUnknown @default(unknown)
-  nearBathroom       YesNoUnknown @default(unknown)
-  nearWaterFountain  YesNoUnknown @default(unknown)
-  nearVendingMachine YesNoUnknown @default(unknown)
-  nearFoodStore      YesNoUnknown @default(unknown)
-  nearBusStop        YesNoUnknown @default(unknown)
-  nearShuttle        YesNoUnknown @default(unknown)
+  outlets            YesNoUnknown    @default(unknown)
+  foodAllowed        YesNoUnknown    @default(unknown)
+  microwave          YesNoUnknown    @default(unknown)
+  groupstudy         YesNoUnknown    @default(unknown)
+  ac                 YesNoUnknown    @default(unknown)
+  printer            YesNoUnknown    @default(unknown)
+  computers          YesNoUnknown    @default(unknown)
+  whiteboard         YesNoUnknown    @default(unknown)
+  projector          YesNoUnknown    @default(unknown)
+  chalkboard         YesNoUnknown    @default(unknown)
+  windows            YesNoUnknown    @default(unknown)
+  tutors             YesNoUnknown    @default(unknown)
+  freePaper          YesNoUnknown    @default(unknown)
+  largeFormatPrinter YesNoUnknown    @default(unknown)
+  nearBathroom       YesNoUnknown    @default(unknown)
+  nearWaterFountain  YesNoUnknown    @default(unknown)
+  nearVendingMachine YesNoUnknown    @default(unknown)
+  nearFoodStore      YesNoUnknown    @default(unknown)
+  nearBusStop        YesNoUnknown    @default(unknown)
+  nearShuttle        YesNoUnknown    @default(unknown)
   noiselvl           NoiseLevel
   imageUrl           String?
   comments           String?
-  reason             String?      // Optional note explaining why the edit was requested
+  reason             String? // Optional note explaining why the edit was requested
+  images             SpotEditImage[]
 
   @@index([status, createdAt])
   @@index([spotId])
+}
+
+model SpotEditImage {
+  id        Int             @id @default(autoincrement())
+  requestId Int
+  mimeType  String
+  data      Bytes
+  createdAt DateTime        @default(now()) @db.Timestamptz(3)
+  request   SpotEditRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, id])
 }

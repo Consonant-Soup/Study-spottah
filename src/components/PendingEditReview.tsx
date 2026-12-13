@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import type { Spot, SpotEditRequest } from '@prisma/client';
+import type { Spot, SpotEditImage, SpotEditRequest } from '@prisma/client';
 import { approveSpotEdit, rejectSpotEdit } from '@/lib/dbActions';
 import { toSlug } from '@/components/spots/spotHelpers';
 import styles from './PendingSpotReview.module.css';
@@ -10,6 +10,7 @@ import styles from './PendingSpotReview.module.css';
 type EditRequestWithSpot = SpotEditRequest & {
   spot: Spot;
   submittedBy: { email: string } | null;
+  images: SpotEditImage[];
 };
 
 const DIFF_FIELDS: { key: keyof Spot & keyof SpotEditRequest; label: string }[] = [
@@ -38,7 +39,6 @@ const DIFF_FIELDS: { key: keyof Spot & keyof SpotEditRequest; label: string }[] 
   { key: 'nearFoodStore', label: 'Near Food Store' },
   { key: 'nearBusStop', label: 'Near Bus Stop' },
   { key: 'nearShuttle', label: 'Near Shuttle' },
-  { key: 'imageUrl', label: 'Photo URL' },
   { key: 'comments', label: 'Notes' },
 ];
 
@@ -122,6 +122,25 @@ export default function PendingEditReview({ request }: { request: EditRequestWit
         <p style={{ margin: '0 22px 22px', fontSize: '0.9rem', color: '#444' }}>
           No field values differ from the current spot.
         </p>
+      )}
+
+      {request.images.length > 0 && (
+        <div style={{ margin: '0 22px 22px' }}>
+          <h4 className={styles.sectionTitle} style={{ marginLeft: 0 }}>
+            Proposed photos ({request.images.length})
+          </h4>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px' }}>
+            {request.images.map((image, index) => (
+              // eslint-disable-next-line @next/next/no-img-element -- image bytes are served by the edit image route
+              <img
+                key={image.id}
+                src={`/api/spots/edit-requests/${request.id}/images/${image.id}`}
+                alt={`Proposed photo ${index + 1} for ${request.spot.name}`}
+                style={{ width: '100%', aspectRatio: '16 / 10', objectFit: 'cover', border: '1px solid #333' }}
+              />
+            ))}
+          </div>
+        </div>
       )}
 
       {error && (

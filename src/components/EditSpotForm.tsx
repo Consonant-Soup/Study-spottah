@@ -7,6 +7,7 @@ import type { Spot } from '@prisma/client';
 import swal from 'sweetalert';
 import { submitSpotEdit } from '@/lib/dbActions';
 import { getNoiseNumber } from '@/components/spots/spotHelpers';
+import { validateSpotPhotos } from '@/lib/spot-images';
 import styles from './AddSpotForm.module.css';
 
 const COVERAGE_OPTIONS = [
@@ -62,6 +63,7 @@ const EditSpotFrom: React.FC<EditSpotFromProps> = ({ spot }) => {
     e.preventDefault();
     const form = e.currentTarget;
     const data = new FormData(form);
+    data.set('spotId', String(spot.id));
 
     const name = data.get('name') as string;
     if (!name?.trim()) {
@@ -75,40 +77,14 @@ const EditSpotFrom: React.FC<EditSpotFromProps> = ({ spot }) => {
       return;
     }
 
-    const getField = (key: string) => (data.get(key) as string) || 'unknown';
+    const photoError = validateSpotPhotos(data);
+    if (photoError) {
+      swal('Invalid Photos', photoError, 'warning');
+      return;
+    }
 
     try {
-      await submitSpotEdit({
-        spotId: spot.id,
-        name: name.trim(),
-        description: (data.get('description') as string)?.trim() || undefined,
-        location: (data.get('location') as string)?.trim() || undefined,
-        coverage,
-        outlets: getField('outlets'),
-        foodAllowed: getField('foodAllowed'),
-        microwave: getField('microwave'),
-        groupstudy: getField('groupstudy'),
-        ac: getField('ac'),
-        printer: getField('printer'),
-        computers: getField('computers'),
-        whiteboard: getField('whiteboard'),
-        projector: getField('projector'),
-        chalkboard: getField('chalkboard'),
-        windows: getField('windows'),
-        tutors: getField('tutors'),
-        freePaper: getField('freePaper'),
-        largeFormatPrinter: getField('largeFormatPrinter'),
-        nearBathroom: getField('nearBathroom'),
-        nearWaterFountain: getField('nearWaterFountain'),
-        nearVendingMachine: getField('nearVendingMachine'),
-        nearFoodStore: getField('nearFoodStore'),
-        nearBusStop: getField('nearBusStop'),
-        nearShuttle: getField('nearShuttle'),
-        noiselvl: Number(data.get('noiselvl')) || 1,
-        imageUrl: (data.get('imageUrl') as string)?.trim() || undefined,
-        comments: (data.get('comments') as string)?.trim() || undefined,
-        reason: (data.get('reason') as string)?.trim() || undefined,
-      });
+      await submitSpotEdit(data);
 
       await swal(
         'Changes Reported',
@@ -289,16 +265,17 @@ const EditSpotFrom: React.FC<EditSpotFromProps> = ({ spot }) => {
                     </Form.Select>
                   </Form.Group>
 
-                  {/* Image URL */}
+                  {/* Photos */}
                   <Form.Group className="mb-3">
-                    <Form.Label className="fw-semibold">Image URL</Form.Label>
+                    <Form.Label className="fw-semibold">Photos</Form.Label>
                     <input
-                      type="url"
-                      name="imageUrl"
-                      defaultValue={spot.imageUrl ?? ''}
-                      placeholder="https://example.com"
+                      type="file"
+                      name="images"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      multiple
                       className="form-control rounded-0"
                     />
+                    <Form.Text>Upload up to 5 JPEG, PNG, WebP, or GIF images (8 MB each).</Form.Text>
                   </Form.Group>
 
                   {/* Comments */}

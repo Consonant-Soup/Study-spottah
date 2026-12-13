@@ -13,8 +13,7 @@ export default function SpotImageGallery({ spotName, images }: SpotImageGalleryP
   const [activeIndex, setActiveIndex] = useState(0);
   if (images.length === 0) return null;
 
-  const carousel = images.length > 2;
-  const displayedImages = carousel ? [images[activeIndex]] : images;
+  const displayedImages = [images[activeIndex]];
 
   function showPrevious() {
     setActiveIndex((index) => (index - 1 + images.length) % images.length);
@@ -31,26 +30,24 @@ export default function SpotImageGallery({ spotName, images }: SpotImageGalleryP
           <p className={styles.eyebrow}>Photos</p>
           <h2 id="spot-photos-title">Study spot images</h2>
         </div>
-        {carousel && (
-          <div className={styles.controls}>
-            <button type="button" onClick={showPrevious} aria-label="Show previous photo">
-              <ChevronLeft aria-hidden="true" size={20} />
-            </button>
-            <span aria-live="polite">{activeIndex + 1} / {images.length}</span>
-            <button type="button" onClick={showNext} aria-label="Show next photo">
-              <ChevronRight aria-hidden="true" size={20} />
-            </button>
-          </div>
-        )}
+        <div className={styles.controls}>
+          <button type="button" onClick={showPrevious} aria-label="Show previous photo">
+            <ChevronLeft aria-hidden="true" size={20} />
+          </button>
+          <span aria-live="polite">{activeIndex + 1} / {images.length}</span>
+          <button type="button" onClick={showNext} aria-label="Show next photo">
+            <ChevronRight aria-hidden="true" size={20} />
+          </button>
+        </div>
       </header>
-      <div className={carousel ? styles.carousel : styles.grid}>
-        {displayedImages.map((image, index) => (
+      <div className={styles.carousel}>
+        {displayedImages.map((image) => (
           // eslint-disable-next-line @next/next/no-img-element -- image bytes are served by the spot image route
           <img
-            key={carousel ? activeIndex : image.src}
+            key={activeIndex}
             className={styles.image}
             src={image.src}
-            alt={`${spotName} photo ${carousel ? activeIndex + 1 : index + 1}`}
+            alt={`${spotName} photo ${activeIndex + 1}`}
           />
         ))}
       </div>

@@ -1,6 +1,6 @@
 'use server';
 
-import { Condition, YesNoUnknown, NoiseLevel, Coverage, SpotStatus, Standing, Prisma, Role, SpotComment } from '@prisma/client';
+import { Condition, YesNoUnknown, NoiseLevel, Coverage, SpotStatus, Standing, Prisma, Role } from '@prisma/client';
 import { Stuff } from '@prisma/client';
 import { hash } from 'bcrypt';
 import { redirect } from 'next/navigation';
@@ -8,6 +8,7 @@ import { prisma } from './prisma';
 import { revalidatePath } from 'next/cache';
 import { auth } from './auth';
 import { isValidLatLng } from './coordinates';
+import { getSpotPhotoFiles, validateSpotPhotos } from './spot-images';
 
 /**
  * Adds a new stuff to the database.
@@ -66,11 +67,6 @@ function toCoverage(value: string): Coverage {
   return Coverage.INDOOR;
 }
 
-const MAX_SPOT_IMAGES = 5;
-const MAX_SPOT_IMAGE_SIZE = 4 * 1024 * 1024;
-const MAX_SPOT_IMAGES_SIZE = 20 * 1024 * 1024;
-const ALLOWED_SPOT_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
-
 /**
  * Saves a student-submitted study spot (with optional photos) as PENDING.
  * Receives the Add Spot form's FormData so photo files can be uploaded.
@@ -94,27 +90,9 @@ export async function addSpots(data: FormData) {
     throw new Error('Pick the spot location on the map.');
   }
 
-  const images = data.getAll('images');
-  if (images.some((image) => !(image instanceof File))) {
-    throw new Error('Invalid image upload.');
-  }
-  const uploadedImages = images.filter((image): image is File => image instanceof File && image.size > 0);
-  if (uploadedImages.length > MAX_SPOT_IMAGES) {
-    throw new Error(`Upload no more than ${MAX_SPOT_IMAGES} photos.`);
-  }
-  let totalImageSize = 0;
-  for (const image of uploadedImages) {
-    if (!ALLOWED_SPOT_IMAGE_TYPES.has(image.type)) {
-      throw new Error('Photos must be JPEG, PNG, WebP, or GIF images.');
-    }
-    if (image.size > MAX_SPOT_IMAGE_SIZE) {
-      throw new Error('Each photo must be 4 MB or smaller.');
-    }
-    totalImageSize += image.size;
-  }
-  if (totalImageSize > MAX_SPOT_IMAGES_SIZE) {
-    throw new Error('The combined photo size must be 20 MB or smaller.');
-  }
+  const photoError = validateSpotPhotos(data);
+  if (photoError) throw new Error(photoError);
+  const uploadedImages = getSpotPhotoFiles(data);
 
   const name = getText('name');
   if (!name || name.length > 160) throw new Error('Spot name must be between 1 and 160 characters.');
@@ -295,6 +273,16 @@ export async function updateProfilePic(uhemail: string, profilepic: string) {
   revalidatePath('/profile');
 }
 
+export async function updateMajor(uhemail: string, major: string) {
+  const trimmedMajor = major.trim();
+  if (!trimmedMajor) throw new Error('Major is required.');
+  await prisma.profile.update({
+    where: { uhemail },
+    data: { major: trimmedMajor },
+  });
+  revalidatePath('/profile');
+}
+
 // 3. Update Password (hashes password on User model)
 export async function updatePassword(email: string, newPassword: string) {
   const hashedPassword = await hash(newPassword, 10);
@@ -362,83 +350,76 @@ export async function getApprovedSpots() {
   });
 }
 
-export type SpotEditInput = {
-  spotId: number;
-  name: string;
-  description?: string;
-  location?: string;
-  coverage: string;
-  outlets: string;
-  foodAllowed: string;
-  microwave: string;
-  groupstudy: string;
-  ac: string;
-  printer: string;
-  computers: string;
-  whiteboard: string;
-  projector: string;
-  chalkboard: string;
-  windows: string;
-  tutors: string;
-  freePaper: string;
-  largeFormatPrinter: string;
-  nearBathroom: string;
-  nearWaterFountain: string;
-  nearVendingMachine: string;
-  nearFoodStore: string;
-  nearBusStop: string;
-  nearShuttle: string;
-  noiselvl: number;
-  imageUrl?: string;
-  comments?: string;
-  reason?: string;
-};
-
 // User submits a suggested edit
-export async function submitSpotEdit(data: SpotEditInput) {
+export async function submitSpotEdit(data: FormData) {
   const session = await auth();
   if (!session?.user?.email) throw new Error('Sign in to report changes to a study spot.');
+
+  const getText = (key: string) => {
+    const value = data.get(key);
+    return typeof value === 'string' ? value.trim() : '';
+  };
+  const spotId = Number(getText('spotId'));
+  if (!Number.isSafeInteger(spotId) || spotId < 1) {
+    throw new Error('Invalid study spot.');
+  }
+  const name = getText('name');
+  if (!name || name.length > 160) {
+    throw new Error('Spot name must be between 1 and 160 characters.');
+  }
+  const coverage = getText('coverage');
+  if (!['INDOOR', 'OUTDOOR', 'OUTDOOR_COVERED'].includes(coverage)) {
+    throw new Error('Select a valid coverage type.');
+  }
+  const photoError = validateSpotPhotos(data);
+  if (photoError) throw new Error(photoError);
+  const uploadedImages = getSpotPhotoFiles(data);
 
   const user = await prisma.user.findUnique({
     where: { email: session.user.email },
     select: { id: true },
   });
 
-  const mappedNoise = noiseLevelMap[data.noiselvl] ?? NoiseLevel.LEVEL_1;
+  const mappedNoise = noiseLevelMap[Number(getText('noiselvl'))] ?? NoiseLevel.LEVEL_1;
 
   await prisma.spotEditRequest.create({
     data: {
-       spotId: Number(data.spotId),
+      spotId,
       submittedByUserId: user?.id ?? null,
       status: SpotStatus.PENDING,
-      name: data.name,
-      description: data.description || null,
-      location: data.location || null,
-      coverage: toCoverage(data.coverage),
-      outlets: toYesNoUnknown(data.outlets),
-      foodAllowed: toYesNoUnknown(data.foodAllowed),
-      microwave: toYesNoUnknown(data.microwave),
-      groupstudy: toYesNoUnknown(data.groupstudy),
-      ac: toYesNoUnknown(data.ac),
-      printer: toYesNoUnknown(data.printer),
-      computers: toYesNoUnknown(data.computers),
-      whiteboard: toYesNoUnknown(data.whiteboard),
-      projector: toYesNoUnknown(data.projector),
-      chalkboard: toYesNoUnknown(data.chalkboard),
-      windows: toYesNoUnknown(data.windows),
-      tutors: toYesNoUnknown(data.tutors),
-      freePaper: toYesNoUnknown(data.freePaper),
-      largeFormatPrinter: toYesNoUnknown(data.largeFormatPrinter),
-      nearBathroom: toYesNoUnknown(data.nearBathroom),
-      nearWaterFountain: toYesNoUnknown(data.nearWaterFountain),
-      nearVendingMachine: toYesNoUnknown(data.nearVendingMachine),
-      nearFoodStore: toYesNoUnknown(data.nearFoodStore),
-      nearBusStop: toYesNoUnknown(data.nearBusStop),
-      nearShuttle: toYesNoUnknown(data.nearShuttle),
+      name,
+      description: getText('description') || null,
+      location: getText('location') || null,
+      coverage: toCoverage(coverage),
+      outlets: toYesNoUnknown(getText('outlets')),
+      foodAllowed: toYesNoUnknown(getText('foodAllowed')),
+      microwave: toYesNoUnknown(getText('microwave')),
+      groupstudy: toYesNoUnknown(getText('groupstudy')),
+      ac: toYesNoUnknown(getText('ac')),
+      printer: toYesNoUnknown(getText('printer')),
+      computers: toYesNoUnknown(getText('computers')),
+      whiteboard: toYesNoUnknown(getText('whiteboard')),
+      projector: toYesNoUnknown(getText('projector')),
+      chalkboard: toYesNoUnknown(getText('chalkboard')),
+      windows: toYesNoUnknown(getText('windows')),
+      tutors: toYesNoUnknown(getText('tutors')),
+      freePaper: toYesNoUnknown(getText('freePaper')),
+      largeFormatPrinter: toYesNoUnknown(getText('largeFormatPrinter')),
+      nearBathroom: toYesNoUnknown(getText('nearBathroom')),
+      nearWaterFountain: toYesNoUnknown(getText('nearWaterFountain')),
+      nearVendingMachine: toYesNoUnknown(getText('nearVendingMachine')),
+      nearFoodStore: toYesNoUnknown(getText('nearFoodStore')),
+      nearBusStop: toYesNoUnknown(getText('nearBusStop')),
+      nearShuttle: toYesNoUnknown(getText('nearShuttle')),
       noiselvl: mappedNoise,
-      imageUrl: data.imageUrl || null,
-      comments: data.comments || null,
-      reason: data.reason || null,
+      comments: getText('comments') || null,
+      reason: getText('reason') || null,
+      images: {
+        create: await Promise.all(uploadedImages.map(async (image) => ({
+          mimeType: image.type,
+          data: Buffer.from(await image.arrayBuffer()),
+        }))),
+      },
     },
   });
 
@@ -449,16 +430,17 @@ export async function submitSpotEdit(data: SpotEditInput) {
 export async function approveSpotEdit(requestId: number) {
   await assertAdmin();
 
-  const request = await prisma.spotEditRequest.findUnique({
-    where: { id: requestId },
-  });
+  await prisma.$transaction(async (transaction) => {
+    const request = await transaction.spotEditRequest.findUnique({
+      where: { id: requestId },
+      include: { images: true },
+    });
 
-  if (!request || request.status !== SpotStatus.PENDING) {
-    throw new Error('Edit request not found or already processed.');
-  }
+    if (!request || request.status !== SpotStatus.PENDING) {
+      throw new Error('Edit request not found or already processed.');
+    }
 
-  await prisma.$transaction([
-    prisma.spot.update({
+    await transaction.spot.update({
       where: { id: request.spotId },
       data: {
         name: request.name,
@@ -486,15 +468,26 @@ export async function approveSpotEdit(requestId: number) {
         nearBusStop: request.nearBusStop,
         nearShuttle: request.nearShuttle,
         noiselvl: request.noiselvl,
-        imageUrl: request.imageUrl,
+        ...(request.imageUrl !== null ? { imageUrl: request.imageUrl } : {}),
         comments: request.comments,
       },
-    }),
-    prisma.spotEditRequest.update({
+    });
+
+    if (request.images.length > 0) {
+      await transaction.spotImage.createMany({
+        data: request.images.map((image) => ({
+          spotId: request.spotId,
+          mimeType: image.mimeType,
+          data: image.data,
+        })),
+      });
+    }
+
+    await transaction.spotEditRequest.update({
       where: { id: requestId },
       data: { status: SpotStatus.APPROVED },
-    }),
-  ]);
+    });
+  });
 
   revalidatePath('/dashboard');
   revalidatePath('/spots');

@@ -7,7 +7,7 @@ import { Badge, Button, Card, Col, Container, Form, Image, ListGroup, Modal, Row
 import { Profile, Spot } from '@prisma/client';
 import { signOut } from 'next-auth/react';
 import swal from 'sweetalert';
-import { deleteSpot, updateEmail, updateProfilePic, updateUsername } from '@/lib/dbActions';
+import { deleteSpot, updateEmail, updateMajor, updateProfilePic, updateUsername } from '@/lib/dbActions';
 import styles from './SpotsProfile.module.css';
 import { toSlug } from '@/components/spots/spotHelpers';
 
@@ -18,7 +18,7 @@ interface AdminProfileViewProps {
   spots?: Spot[];
 }
 
-type ActiveModal = 'email' | 'profilepic' | null;
+type ActiveModal = 'email' | 'profilepic' | 'major' | null;
 
 const AdminProfileView: React.FC<AdminProfileViewProps> = ({
   profile,
@@ -34,6 +34,8 @@ const AdminProfileView: React.FC<AdminProfileViewProps> = ({
 
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [emailInput, setEmailInput] = useState(profile.uhemail);
+  const [major, setMajor] = useState(profile.major);
+  const [majorInput, setMajorInput] = useState(profile.major);
   const [picInput, setPicInput] = useState(profile.profilepic || '');
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -81,6 +83,23 @@ const AdminProfileView: React.FC<AdminProfileViewProps> = ({
       swal('Success', 'Profile picture updated!', 'success');
     } catch {
       swal('Error', 'Could not update profile picture.', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleMajorSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = majorInput.trim();
+    if (!trimmed) return;
+    setSaving(true);
+    try {
+      await updateMajor(profile.uhemail, trimmed);
+      setMajor(trimmed);
+      setActiveModal(null);
+      swal('Success', 'Major updated!', 'success');
+    } catch {
+      swal('Error', 'Could not update major.', 'error');
     } finally {
       setSaving(false);
     }
@@ -193,7 +212,7 @@ const AdminProfileView: React.FC<AdminProfileViewProps> = ({
                 <ListGroup.Item className={styles.listItem}>
                   <strong>Major:</strong>
                   {' '}
-                  {profile.major}
+                  {major}
                 </ListGroup.Item>
                 <ListGroup.Item className={styles.listItem}>
                   <strong>Role:</strong>
@@ -305,6 +324,17 @@ const AdminProfileView: React.FC<AdminProfileViewProps> = ({
                 <ListGroup.Item className="text-center bg-transparent py-3">
                   <Button
                     className={`rounded-0 w-75 ${styles.settingsBtn}`}
+                    onClick={() => {
+                      setMajorInput(major);
+                      setActiveModal('major');
+                    }}
+                  >
+                    change major
+                  </Button>
+                </ListGroup.Item>
+                <ListGroup.Item className="text-center bg-transparent py-3">
+                  <Button
+                    className={`rounded-0 w-75 ${styles.settingsBtn}`}
                     onClick={() => setActiveModal('email')}
                   >
                     change email
@@ -354,6 +384,35 @@ const AdminProfileView: React.FC<AdminProfileViewProps> = ({
                         </Button>
                         <Button type="submit" variant="primary" disabled={saving} className="rounded-0">
                           {saving ? 'Saving...' : 'Save Email'}
+                        </Button>
+                      </Modal.Footer>
+                    </Form>
+                  </Modal>
+
+                  {/* Change Major Modal */}
+                  <Modal show={activeModal === 'major'} onHide={() => setActiveModal(null)} centered>
+                    <Modal.Header closeButton className="rounded-0">
+                      <Modal.Title>Change Major</Modal.Title>
+                    </Modal.Header>
+                    <Form onSubmit={handleMajorSubmit}>
+                      <Modal.Body>
+                        <Form.Group>
+                          <Form.Label>Major</Form.Label>
+                          <Form.Control
+                            type="text"
+                            required
+                            value={majorInput}
+                            onChange={(e) => setMajorInput(e.target.value)}
+                            className="rounded-0"
+                          />
+                        </Form.Group>
+                      </Modal.Body>
+                      <Modal.Footer className="rounded-0">
+                        <Button variant="secondary" onClick={() => setActiveModal(null)} className="rounded-0">
+                          Cancel
+                        </Button>
+                        <Button type="submit" variant="primary" disabled={saving} className="rounded-0">
+                          {saving ? 'Saving...' : 'Save Major'}
                         </Button>
                       </Modal.Footer>
                     </Form>

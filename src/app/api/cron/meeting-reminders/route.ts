@@ -44,7 +44,8 @@ export async function GET(request: Request) {
   }
 
   const now = new Date();
-  const oneHourFromNow = new Date(now.getTime() + 60 * 60 * 1000);
+  const reminderWindowStart = new Date(now.getTime() + 55 * 60 * 1000);
+  const reminderWindowEnd = new Date(now.getTime() + 65 * 60 * 1000);
   const claimExpiredBefore = new Date(now.getTime() - 10 * 60 * 1000);
   const recipients = await prisma.$queryRaw<ReminderRecipient[]>`
     SELECT
@@ -63,14 +64,12 @@ export async function GET(request: Request) {
     WHERE participant."response" = 'accepted'::"MeetingResponse"
       AND participant."reminderSentAt" IS NULL
       AND meeting."status" = 'scheduled'::"MeetingStatus"
-      AND meeting."startAt" > ${now}
-      AND meeting."startAt" <= ${oneHourFromNow}
+      AND meeting."startAt" > ${reminderWindowStart}
+      AND meeting."startAt" <= ${reminderWindowEnd}
   `;
 
   let sent = 0;
   for (const recipient of recipients) {
-    if (recipient.startAt.getTime() - 60 * 60 * 1000 > now.getTime()) continue;
-
     const claim = await prisma.meetingParticipant.updateMany({
       where: {
         meetingId: recipient.meetingId,

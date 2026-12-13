@@ -109,6 +109,27 @@
   font-size: 0.9rem;
 }
 
+/* "Report Changes" action — matches the page's sharp-cornered, pastel card theme */
+.reportButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid #8eb3eb;
+  background: #fff;
+  color: #000;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.reportButton:hover {
+  background: #d6e4f7;
+}
+
 .noiseBar {
   display: flex;
   gap: 3px;
@@ -124,42 +145,90 @@
   background: #91a8eb;
 }
 
-.detailGrid {
+/* Amenities / Nearby grouped by answer: Available, Not available, Not reported */
+.answerGroups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 0.5rem;
-  margin: 0;
+  gap: 0.75rem;
 }
 
-.detailItem {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.5rem 0.75rem;
+.answerGroup {
+  padding: 0.6rem 0.75rem;
   border: 1px solid #e0e7f2;
+  border-left-width: 4px;
 }
 
-.detailItem dt {
-  font-weight: 600;
-  font-size: 0.9rem;
+.answerGroupHead {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
-.detailItem dd {
+.answerIcon {
+  font-weight: 700;
+}
+
+.answerCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4rem;
+  padding: 0 0.35rem;
+  background: #eef2f9;
+  font-size: 0.75rem;
+}
+
+.chipList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
   margin: 0;
-  font-size: 0.9rem;
+  padding: 0;
+  list-style: none;
 }
 
-.yn_yes {
+.chip {
+  padding: 0.25rem 0.55rem;
+  border: 1px solid #e0e7f2;
+  background: #fff;
+  font-size: 0.85rem;
+}
+
+/* Available (yes) — leads, green accent */
+.answerYes {
+  border-left-color: #7d9946;
+}
+.answerYes .answerGroupHead {
   color: #526638;
-  font-weight: 600;
+}
+.answerYes .chip {
+  border-color: #c3d49a;
 }
 
-.yn_no {
-  color: #999;
+/* Not available (no) — muted */
+.answerNo {
+  border-left-color: #b9c3d6;
+}
+.answerNo .answerGroupHead {
+  color: #5a6473;
 }
 
-.yn_unknown {
-  color: #bbb;
+/* Not reported (unknown) — de-emphasized */
+.answerUnknown {
+  border-left-color: #e0e7f2;
+  opacity: 0.6;
+}
+.answerUnknown .answerGroupHead {
+  color: #9aa3b2;
   font-style: italic;
+}
+.answerUnknown .chip {
+  color: #9aa3b2;
+  border-style: dashed;
 }
 
 .spotImage {

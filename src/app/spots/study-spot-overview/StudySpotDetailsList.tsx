@@ -11,11 +11,31 @@ const coverageLabel = (c: string) => {
   return c.charAt(0) + c.slice(1).toLowerCase();
 };
 
-const ynLabel = (val: string) => {
-  if (val === 'yes') return 'Yes';
-  if (val === 'no') return 'No';
-  return 'Unknown';
+type FieldDescriptor = { key: string; label: string };
+
+type GroupedFields = {
+  yes: FieldDescriptor[];
+  no: FieldDescriptor[];
+  unknown: FieldDescriptor[];
 };
+
+/**
+ * Bucket a set of yes/no/unknown fields by their answer on a given spot.
+ * Shared by every descriptor group (amenities, nearby) so the
+ * known-vs-unknown / yes-vs-no grouping lives in exactly one place.
+ *   known   = yes (available) + no (not available)
+ *   unknown = not reported yet
+ */
+function groupByAnswer(spot: Spot, fields: readonly FieldDescriptor[]): GroupedFields {
+  const groups: GroupedFields = { yes: [], no: [], unknown: [] };
+  fields.forEach((f) => {
+    const value = (spot as Record<string, unknown>)[f.key];
+    if (value === 'yes') groups.yes.push(f);
+    else if (value === 'no') groups.no.push(f);
+    else groups.unknown.push(f);
+  });
+  return groups;
+}
 
 const AMENITY_FIELDS = [
   { key: 'outlets', label: 'Outlets' },
@@ -42,6 +62,57 @@ const NEARBY_FIELDS = [
   { key: 'nearBusStop', label: 'TheBus Stop' },
   { key: 'nearShuttle', label: 'Rainbow Shuttle' },
 ] as const;
+
+/**
+ * Renders one category (e.g. "Amenities", "Nearby") grouped by answer:
+ * Available (yes) and Not available (no) lead, with the de-emphasized
+ * "Not reported" (unknown) bucket last. Empty buckets are omitted.
+ */
+function AnswerGroupedSection({
+  title,
+  spot,
+  fields,
+}: {
+  title: string;
+  spot: Spot;
+  fields: readonly FieldDescriptor[];
+}) {
+  const groups = groupByAnswer(spot, fields);
+
+  const renderBucket = (
+    items: FieldDescriptor[],
+    icon: string,
+    label: string,
+    groupClass: string,
+  ) => {
+    if (items.length === 0) return null;
+    return (
+      <div className={`${styles.answerGroup} ${groupClass}`}>
+        <p className={styles.answerGroupHead}>
+          <span className={styles.answerIcon} aria-hidden="true">{icon}</span>
+          {label}
+          <span className={styles.answerCount}>{items.length}</span>
+        </p>
+        <ul className={styles.chipList}>
+          {items.map((f) => (
+            <li key={f.key} className={styles.chip}>{f.label}</li>
+          ))}
+        </ul>
+      </div>
+    );
+  };
+
+  return (
+    <div className={styles.sectionBlock}>
+      <h3 className={styles.sectionTitle}>{title}</h3>
+      <div className={styles.answerGroups}>
+        {renderBucket(groups.yes, '✓', 'Available', styles.answerYes)}
+        {renderBucket(groups.no, '✕', 'Not available', styles.answerNo)}
+        {renderBucket(groups.unknown, '?', 'Not reported', styles.answerUnknown)}
+      </div>
+    </div>
+  );
+}
 
 type StudySpotDetailsListProps = {
   spots: Spot[];
@@ -105,35 +176,11 @@ export default function StudySpotDetailsList({ spots, compact }: StudySpotDetail
               </div>
             </div>
 
-            {/* Amenities */}
-            <div className={styles.sectionBlock}>
-              <h3 className={styles.sectionTitle}>Amenities</h3>
-              <dl className={styles.detailGrid}>
-                {AMENITY_FIELDS.map((f) => (
-                  <div className={styles.detailItem} key={f.key}>
-                    <dt>{f.label}</dt>
-                    <dd className={styles[`yn_${(spot as Record<string, unknown>)[f.key]}`]}>
-                      {ynLabel((spot as Record<string, unknown>)[f.key] as string)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
+            {/* Amenities — grouped by answer (Available / Not available / Not reported) */}
+            <AnswerGroupedSection title="Amenities" spot={spot} fields={AMENITY_FIELDS} />
 
-            {/* Nearby */}
-            <div className={styles.sectionBlock}>
-              <h3 className={styles.sectionTitle}>Nearby</h3>
-              <dl className={styles.detailGrid}>
-                {NEARBY_FIELDS.map((f) => (
-                  <div className={styles.detailItem} key={f.key}>
-                    <dt>{f.label}</dt>
-                    <dd className={styles[`yn_${(spot as Record<string, unknown>)[f.key]}`]}>
-                      {ynLabel((spot as Record<string, unknown>)[f.key] as string)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
+            {/* Nearby — grouped by answer (Available / Not available / Not reported) */}
+            <AnswerGroupedSection title="Nearby" spot={spot} fields={NEARBY_FIELDS} />
 
             {/* Image */}
             {spot.imageUrl && (
@@ -157,10 +204,14 @@ export default function StudySpotDetailsList({ spots, compact }: StudySpotDetail
             )}
 
             <div style={{ marginTop: '0.75rem' }}>
-                  <button type="button" onClick={() => handleReportClick(spot.id)}>
-                    Report Changes
-                  </button>
-              </div>
+              <button
+                type="button"
+                className={styles.reportButton}
+                onClick={() => handleReportClick(spot.id)}
+              >
+                Report Changes
+              </button>
+            </div>
           </article>
         );
       })}

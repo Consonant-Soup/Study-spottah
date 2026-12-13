@@ -6,11 +6,15 @@
 
 import { MapPin, Filter, Clock, BookOpen, Coffee, Users, ArrowUpRight } from 'lucide-react';
 import SpotsSection from '@/components/spots/SpotsSection';
+import { TAG_ORDER } from '@/components/spots/spotHelpers';
 import { getApprovedSpots } from '@/lib/dbActions';
 import styles from './page.module.css';
 
 const Home = async () => {
   const spots = await getApprovedSpots();
+  // Spots change over time, so count them live; the filter tag set is fixed.
+  const spotCount = spots.length;
+  const filterCount = TAG_ORDER.length;
   return (
   <main className={styles.page}>
     {/* Purple accent bar */}
@@ -56,12 +60,12 @@ const Home = async () => {
       <div className={styles.infoStrip}>
         <div>
           <span className={styles.stripIcon}><MapPin size={18} /></span>
-          <strong>10 study spots</strong>
+          <strong>{spotCount} study {spotCount === 1 ? 'spot' : 'spots'}</strong>
           <span>Across UH Mānoa campus</span>
         </div>
         <div>
           <span className={styles.stripIcon}><Filter size={18} /></span>
-          <strong>8 filter tags</strong>
+          <strong>{filterCount} filter tags</strong>
           <span>AC · Outlets · Food &amp; more</span>
         </div>
         <div>

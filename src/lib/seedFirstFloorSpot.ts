@@ -29,7 +29,8 @@ export async function seedFirstFloorSpot(prisma: Pick<PrismaClient, '$executeRaw
       "nearFoodStore",
       "nearBusStop",
       "nearShuttle",
-      "noiselvl"
+      "noiselvl",
+      "status"
     )
     SELECT
       ${name},
@@ -55,7 +56,8 @@ export async function seedFirstFloorSpot(prisma: Pick<PrismaClient, '$executeRaw
       'unknown'::"YesNoUnknown",
       'unknown'::"YesNoUnknown",
       'unknown'::"YesNoUnknown",
-      '3'::"NoiseLevel"
+      '3'::"NoiseLevel",
+      'APPROVED'::"SpotStatus"
     WHERE NOT EXISTS (
       SELECT 1 FROM "Spot" WHERE "name" = ${name}
     )
@@ -75,7 +77,8 @@ export async function seedFirstFloorSpot(prisma: Pick<PrismaClient, '$executeRaw
       "computers" = 'yes'::"YesNoUnknown",
       "windows" = 'yes'::"YesNoUnknown",
       "tutors" = 'yes'::"YesNoUnknown",
-      "noiselvl" = '3'::"NoiseLevel"
+      "noiselvl" = '3'::"NoiseLevel",
+      "status" = 'APPROVED'::"SpotStatus"
     WHERE "name" = ${name}
   `;
 }

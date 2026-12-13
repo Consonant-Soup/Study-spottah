@@ -47,6 +47,22 @@ test('new spot page renders for a signed-in user', async ({ getUserPage }) => {
   await expect(user.getByRole('heading', { name: 'Add a Spot' })).toBeVisible({ timeout: 10000 });
 });
 
+test('spot submitted page renders for a signed-in user', async ({ getUserPage }) => {
+  const user = await getUserPage(USER_EMAIL, USER_PW);
+  await user.goto(`${BASE}/spots/submitted`);
+  await expect(
+    user.getByRole('heading', { name: 'Thanks for sharing a spot!' }),
+  ).toBeVisible({ timeout: 10000 });
+});
+
+test('study spot edit page renders for a signed-in user', async ({ getUserPage }) => {
+  const user = await getUserPage(USER_EMAIL, USER_PW);
+  await user.goto(`${BASE}/spots/study-spot-overview/1/edit`);
+  await expect(
+    user.getByRole('heading', { name: 'Edit First Floor, Hamilton Library' }),
+  ).toBeVisible({ timeout: 10000 });
+});
+
 test('change password page renders for a signed-in user', async ({ getUserPage }) => {
   const user = await getUserPage(USER_EMAIL, USER_PW);
   await user.goto(`${BASE}/auth/change-password`);

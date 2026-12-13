@@ -5,6 +5,7 @@
  * proving the forms actually work end to end, not just that they render.
  */
 import { Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { test, expect } from './auth-utils';
 
 const BASE = 'http://localhost:3000';
@@ -15,7 +16,7 @@ const BASE = 'http://localhost:3000';
  * New users have no profile yet, so sign-up lands on the Add Profile form.
  */
 async function signUpFreshUser(page: Page): Promise<string> {
-  const email = `pwtest+${Date.now()}@foo.com`;
+  const email = `pwtest+${randomUUID()}@foo.com`;
   await page.goto(`${BASE}/auth/signup`);
   await page.fill('input[name="email"]', email);
   await page.fill('input[name="password"]', 'changeme');
@@ -30,7 +31,7 @@ test('sign in works with legal credentials', async ({ page }) => {
   await page.goto(`${BASE}/auth/signin`);
   await page.fill('input[name="email"]', 'john@foo.com');
   await page.fill('input[name="password"]', 'changeme');
-  await page.getByRole('button', { name: 'Signin' }).click();
+  await page.getByRole('button', { name: /sign in/i }).click();
   // A successful login lands on the home page with the account menu showing the email.
   await expect(page.getByRole('button', { name: 'john@foo.com' })).toBeVisible({ timeout: 15000 });
 });
@@ -45,7 +46,7 @@ test('sign up works with legal input', async ({ page }) => {
 test('add profile works with legal input', async ({ page }) => {
   test.slow();
   const email = await signUpFreshUser(page);
-  const username = `user${Date.now()}`;
+  const username = `user${randomUUID()}`;
 
   await page.fill('input[name="firstName"]', 'Test');
   await page.fill('input[name="lastName"]', 'User');
@@ -86,9 +87,14 @@ test('add a spot works with legal input', async ({ getUserPage }) => {
   await user.goto(`${BASE}/spots/new`);
   await expect(user.getByRole('heading', { name: 'Add a Spot' })).toBeVisible({ timeout: 10000 });
 
-  // Name and Coverage are the only required fields.
+  // Fill all required fields, including a map pin.
   await user.fill('input[name="name"]', `Test Spot ${Date.now()}`);
+  await user.fill('input[name="location"]', 'Hamilton Library');
+  await user.locator('[data-field="coords"] .leaflet-container').click({
+    position: { x: 120, y: 120 },
+  });
   await user.selectOption('select[name="coverage"]', 'INDOOR');
+  await user.selectOption('select[name="noiselvl"]', '3');
   await user.getByRole('button', { name: 'Submit' }).click();
 
   // A successful submission redirects to the confirmation route.

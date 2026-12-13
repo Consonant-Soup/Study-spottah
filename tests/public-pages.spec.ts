@@ -32,6 +32,11 @@ test.describe('Public page availability', () => {
     await expect(page.getByRole('heading', { name: 'Sign Up' })).toBeVisible();
   });
 
+  test('sign out page renders', async ({ page }) => {
+    await page.goto(`${BASE}/auth/signout`);
+    await expect(page.getByRole('heading', { name: 'Do you want to sign out?' })).toBeVisible();
+  });
+
   test('not-authorized page renders', async ({ page }) => {
     await page.goto(`${BASE}/not-authorized`);
     await expect(page.getByRole('heading', { name: 'Not Authorized' })).toBeVisible();
@@ -47,5 +52,18 @@ test.describe('Public page availability', () => {
     await expect(
       page.getByRole('heading', { name: 'Detailed List of All Study Spots' }),
     ).toBeVisible();
+  });
+
+  test('study spot detail page renders', async ({ page }) => {
+    test.slow();
+    await page.goto(`${BASE}/spots/first-floor-hamilton-library`);
+    await expect(
+      page.getByRole('heading', { name: 'First Floor, Hamilton Library' }),
+    ).toBeVisible({ timeout: 10000 });
+  });
+
+  test('spots edit route without an id returns not found', async ({ page }) => {
+    const response = await page.goto(`${BASE}/spots/edit`);
+    expect(response?.status()).toBe(404);
   });
 });
